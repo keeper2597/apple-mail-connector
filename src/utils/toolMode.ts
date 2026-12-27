@@ -12,6 +12,8 @@
  * - `read_only`: only the tools in READ_ONLY_TOOLS. It is an allow-list, so a
  *   tool added upstream stays out until someone classifies it.
  *
+ * - `cleanup` (this fork): only the tools in CLEANUP_TOOLS, also an allow-list.
+ *
  * Every tool is classified in exactly one of the three sets below;
  * toolMode.test.ts fails when src/index.ts registers a tool that is not.
  */
@@ -19,9 +21,9 @@ import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 
 export const TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
 
-export type ToolMode = "full" | "no_send" | "read_only";
+export type ToolMode = "full" | "no_send" | "read_only" | "cleanup";
 
-const TOOL_MODES: readonly ToolMode[] = ["full", "no_send", "read_only"];
+const TOOL_MODES: readonly ToolMode[] = ["full", "no_send", "read_only", "cleanup"];
 
 /** Tools that put a message on the wire, or let Mail do it unattended. */
 export const SENDING_TOOLS = new Set([
@@ -92,6 +94,40 @@ export const WRITING_TOOLS = new Set([
   "use-template",
 ]);
 
+/** Fork: the reads `cleanup` offers. Narrower than READ_ONLY_TOOLS on purpose. */
+export const CLEANUP_READ_TOOLS = new Set([
+  "search-messages",
+  "list-messages",
+  "get-message",
+  "get-message-headers",
+  "get-thread",
+  "resolve-message-id",
+  "list-attachments",
+  "list-mailboxes",
+  "list-accounts",
+  "get-unread-count",
+  "get-mail-stats",
+  "health-check",
+  "doctor",
+]);
+
+/**
+ * Fork: everything `cleanup` offers. `move-message` is left out because it takes
+ * no source mailbox, so it cannot be pinned to one; use `batch-move-messages`.
+ */
+export const CLEANUP_TOOLS = new Set([
+  ...CLEANUP_READ_TOOLS,
+  "batch-move-messages",
+  "mark-as-read",
+  "mark-as-unread",
+  "flag-message",
+  "unflag-message",
+  "batch-mark-as-read",
+  "batch-mark-as-unread",
+  "batch-flag-messages",
+  "batch-unflag-messages",
+]);
+
 /** Tools whose effect cannot be taken back from inside Mail. */
 const DESTRUCTIVE_TOOLS = new Set([
   ...SENDING_TOOLS,
@@ -146,7 +182,9 @@ export function resolveToolMode(
 /** True when `name` may be offered under `mode`. */
 export function isToolAllowed(name: string, mode: ToolMode): boolean {
   if (mode === "full") return true;
-  if (mode === "read_only") return READ_ONLY_TOOLS.has(name);
+  if (mode === "cleanup") return CLEANUP_TOOLS.has(name);
+  // Fork: read_only never offers a read that cleanup leaves out.
+  if (mode === "read_only") return CLEANUP_READ_TOOLS.has(name);
   return !SENDING_TOOLS.has(name);
 }
 

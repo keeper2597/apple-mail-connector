@@ -67,7 +67,8 @@ describe("APPLE_MAIL_MCP_MODE tool gate", () => {
 
   it("read_only is an allow-list: writers and unknown tools are out", () => {
     expect(isToolAllowed("search-messages", "read_only")).toBe(true);
-    expect(isToolAllowed("fetch-attachment", "read_only")).toBe(true);
+    // Fork: narrowed to the reads cleanup offers.
+    expect(isToolAllowed("fetch-attachment", "read_only")).toBe(false);
     for (const name of [
       "send-email",
       "create-draft",

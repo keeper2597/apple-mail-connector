@@ -111576,7 +111576,7 @@ function registerResourcesAndPrompts(server2, mailManager2, toolAllowed = () => 
     },
     (uri) => jsonResource(uri.href, mailManager2.listAccounts())
   );
-  server2.registerResource(
+  const templates = server2.registerResource(
     "templates",
     "mail://templates",
     {
@@ -111586,6 +111586,7 @@ function registerResourcesAndPrompts(server2, mailManager2, toolAllowed = () => 
     },
     (uri) => jsonResource(uri.href, mailManager2.listTemplates())
   );
+  if (!toolAllowed("list-templates")) templates.disable();
   server2.registerResource(
     "mailboxes",
     new ResourceTemplate("mail://mailboxes/{account}", {
@@ -111603,7 +111604,7 @@ function registerResourcesAndPrompts(server2, mailManager2, toolAllowed = () => 
       return jsonResource(uri.href, mailManager2.listMailboxes(account));
     }
   );
-  server2.registerPrompt(
+  const triage = server2.registerPrompt(
     "triage-inbox",
     {
       title: "Triage inbox",
@@ -111625,6 +111626,7 @@ function registerResourcesAndPrompts(server2, mailManager2, toolAllowed = () => 
       ]
     })
   );
+  if (!toolAllowed("delete-message")) triage.disable();
   const composeReply = server2.registerPrompt(
     "compose-reply",
     {
@@ -111958,7 +111960,7 @@ function withJsonSchema2020_12(transport2) {
 
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
-var TOOL_MODES = ["full", "no_send", "read_only"];
+var TOOL_MODES = ["full", "no_send", "read_only", "cleanup"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
   "send-saved-draft",
   "send-email",
@@ -111990,6 +111992,33 @@ var READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
   "doctor",
   "get-mail-stats",
   "get-sync-status"
+]);
+var CLEANUP_READ_TOOLS = /* @__PURE__ */ new Set([
+  "search-messages",
+  "list-messages",
+  "get-message",
+  "get-message-headers",
+  "get-thread",
+  "resolve-message-id",
+  "list-attachments",
+  "list-mailboxes",
+  "list-accounts",
+  "get-unread-count",
+  "get-mail-stats",
+  "health-check",
+  "doctor"
+]);
+var CLEANUP_TOOLS = /* @__PURE__ */ new Set([
+  ...CLEANUP_READ_TOOLS,
+  "batch-move-messages",
+  "mark-as-read",
+  "mark-as-unread",
+  "flag-message",
+  "unflag-message",
+  "batch-mark-as-read",
+  "batch-mark-as-unread",
+  "batch-flag-messages",
+  "batch-unflag-messages"
 ]);
 var DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set([
   ...SENDING_TOOLS,
@@ -112024,7 +112053,8 @@ function resolveToolMode(env, configText, unreadable) {
 }
 function isToolAllowed(name2, mode) {
   if (mode === "full") return true;
-  if (mode === "read_only") return READ_ONLY_TOOLS.has(name2);
+  if (mode === "cleanup") return CLEANUP_TOOLS.has(name2);
+  if (mode === "read_only") return CLEANUP_READ_TOOLS.has(name2);
   return !SENDING_TOOLS.has(name2);
 }
 function withSafetyAnnotations(name2, annotations) {

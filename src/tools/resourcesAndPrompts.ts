@@ -40,7 +40,7 @@ export function registerResourcesAndPrompts(
     (uri) => jsonResource(uri.href, mailManager.listAccounts())
   );
 
-  server.registerResource(
+  const templates = server.registerResource(
     "templates",
     "mail://templates",
     {
@@ -50,6 +50,7 @@ export function registerResourcesAndPrompts(
     },
     (uri) => jsonResource(uri.href, mailManager.listTemplates())
   );
+  if (!toolAllowed("list-templates")) templates.disable();
 
   server.registerResource(
     "mailboxes",
@@ -71,7 +72,7 @@ export function registerResourcesAndPrompts(
 
   // --- Prompts ---
 
-  server.registerPrompt(
+  const triage = server.registerPrompt(
     "triage-inbox",
     {
       title: "Triage inbox",
@@ -98,6 +99,8 @@ export function registerResourcesAndPrompts(
       ],
     })
   );
+  // It recommends replying and deleting.
+  if (!toolAllowed("delete-message")) triage.disable();
 
   const composeReply = server.registerPrompt(
     "compose-reply",

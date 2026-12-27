@@ -63435,7 +63435,7 @@ import { parseArgs } from "util";
 
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
-var TOOL_MODES = ["full", "no_send", "read_only"];
+var TOOL_MODES = ["full", "no_send", "read_only", "cleanup"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
   "send-saved-draft",
   "send-email",
@@ -63445,28 +63445,32 @@ var SENDING_TOOLS = /* @__PURE__ */ new Set([
   // A disabled rule can forward, redirect or auto-reply once enabled.
   "enable-rule"
 ]);
-var READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
+var CLEANUP_READ_TOOLS = /* @__PURE__ */ new Set([
   "search-messages",
+  "list-messages",
   "get-message",
   "get-message-headers",
   "get-thread",
-  "list-messages",
   "resolve-message-id",
   "list-attachments",
-  "fetch-attachment",
   "list-mailboxes",
-  "get-unread-count",
-  "list-smart-mailboxes",
   "list-accounts",
-  "get-account-settings",
-  "list-rules",
-  "search-contacts",
-  "list-templates",
-  "get-template",
-  "health-check",
-  "doctor",
+  "get-unread-count",
   "get-mail-stats",
-  "get-sync-status"
+  "health-check",
+  "doctor"
+]);
+var CLEANUP_TOOLS = /* @__PURE__ */ new Set([
+  ...CLEANUP_READ_TOOLS,
+  "batch-move-messages",
+  "mark-as-read",
+  "mark-as-unread",
+  "flag-message",
+  "unflag-message",
+  "batch-mark-as-read",
+  "batch-mark-as-unread",
+  "batch-flag-messages",
+  "batch-unflag-messages"
 ]);
 var DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set([
   ...SENDING_TOOLS,
@@ -63487,7 +63491,8 @@ function parseToolMode(raw) {
 }
 function isToolAllowed(name2, mode) {
   if (mode === "full") return true;
-  if (mode === "read_only") return READ_ONLY_TOOLS.has(name2);
+  if (mode === "cleanup") return CLEANUP_TOOLS.has(name2);
+  if (mode === "read_only") return CLEANUP_READ_TOOLS.has(name2);
   return !SENDING_TOOLS.has(name2);
 }
 
