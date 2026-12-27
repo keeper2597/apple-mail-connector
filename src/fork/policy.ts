@@ -11,6 +11,9 @@ export const ALLOWED_MODES = ["cleanup", "read_only"] as const;
 export type AllowedMode = (typeof ALLOWED_MODES)[number];
 export const DEFAULT_MODE: AllowedMode = "cleanup";
 
+/** Most messages one call may act on. */
+export const MAX_BATCH_IDS = 25;
+
 /** Throw unless `mode` is one this build runs in. */
 export function assertModeAllowed(mode: string): asserts mode is AllowedMode {
   if ((ALLOWED_MODES as readonly string[]).includes(mode)) return;

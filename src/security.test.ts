@@ -58,14 +58,14 @@ describe("BATCH_IDS_SCHEMA", () => {
     expect(() => BATCH_IDS_SCHEMA.parse([])).toThrow("At least one message ID");
   });
 
-  it("rejects more than 100 IDs", () => {
-    const ids = Array.from({ length: 101 }, (_, i) => String(i));
-    expect(() => BATCH_IDS_SCHEMA.parse(ids)).toThrow("Cannot process more than 100");
+  it("rejects more than 25 IDs", () => {
+    const ids = Array.from({ length: 26 }, (_, i) => String(i));
+    expect(() => BATCH_IDS_SCHEMA.parse(ids)).toThrow("Cannot process more than 25");
   });
 
-  it("accepts exactly 100 IDs", () => {
-    const ids = Array.from({ length: 100 }, (_, i) => String(i));
-    expect(BATCH_IDS_SCHEMA.parse(ids)).toHaveLength(100);
+  it("accepts exactly 25 IDs", () => {
+    const ids = Array.from({ length: 25 }, (_, i) => String(i));
+    expect(BATCH_IDS_SCHEMA.parse(ids)).toHaveLength(25);
   });
 
   it("rejects batch containing non-numeric IDs", () => {

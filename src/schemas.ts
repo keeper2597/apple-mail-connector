@@ -6,6 +6,7 @@
  * apart.
  */
 import { z } from "zod";
+import { MAX_BATCH_IDS } from "@/fork/policy.js";
 import {
   isInlineAttachmentBase64WithinLimit,
   MAX_INLINE_ATTACHMENT_BASE64_INPUT_CHARS,
@@ -25,7 +26,7 @@ export const MESSAGE_ID_SCHEMA = z
 export const BATCH_IDS_SCHEMA = z
   .array(MESSAGE_ID_SCHEMA)
   .min(1, "At least one message ID is required")
-  .max(100, "Cannot process more than 100 messages in a single batch");
+  .max(MAX_BATCH_IDS, `Cannot process more than ${MAX_BATCH_IDS} messages in a single batch`);
 
 /** Date filter strings must look like natural-language dates (e.g. "March 1, 2026").
  *  Block characters that could escape an AppleScript `date "..."` literal. */
