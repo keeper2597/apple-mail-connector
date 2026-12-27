@@ -21,7 +21,8 @@ vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
     registerTool(name: string, config: { outputSchema?: ZodObject }, handler: never) {
       h.handlers.set(name, handler);
       if (config.outputSchema) h.schemas.set(name, config.outputSchema);
-      return { ...config };
+      // Fork: tools outside the locked mode are disabled as they register.
+      return { ...config, disable: () => undefined };
     }
     async connect() {}
   },

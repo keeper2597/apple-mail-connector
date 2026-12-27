@@ -111958,9 +111958,33 @@ function withJsonSchema2020_12(transport2) {
   return transport2;
 }
 
+// src/fork/policy.ts
+var ALLOWED_MODES = ["cleanup", "read_only"];
+var DEFAULT_MODE = "cleanup";
+function assertModeAllowed(mode) {
+  if (ALLOWED_MODES.includes(mode)) return;
+  throw new Error(
+    `This build is locked to the modes ${ALLOWED_MODES.join(" and ")}; "${mode}" is not available and no setting can enable it.`
+  );
+}
+function assertConfigReadable({ text, unreadable }) {
+  if (unreadable !== void 0) {
+    throw new Error(`The config file exists but could not be read (${unreadable}).`);
+  }
+  if (text === void 0) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("The config file is not valid JSON. Fix or remove it.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("The config file must hold a JSON object. Fix or remove it.");
+  }
+}
+
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
-var TOOL_MODES = ["full", "no_send", "read_only", "cleanup"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
   "send-saved-draft",
   "send-email",
@@ -112033,20 +112057,20 @@ var DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set([
   "set-account-settings"
 ]);
 function parseToolMode(raw) {
-  const value = (raw ?? "").trim().toLowerCase() || "full";
-  if (TOOL_MODES.includes(value)) return value;
-  throw new Error(`${TOOL_MODE_ENV} must be one of ${TOOL_MODES.join(", ")}; got "${raw}".`);
+  const value = (raw ?? "").trim().toLowerCase() || DEFAULT_MODE;
+  assertModeAllowed(value);
+  return value;
 }
 function resolveToolMode(env, configText, unreadable) {
   const raw = env[TOOL_MODE_ENV];
   if ((raw === void 0 || raw === "") && unreadable !== void 0) {
     throw new Error(
-      `The config file could not be read (${unreadable}), so ${TOOL_MODE_ENV} may be set in it and not applied. Fix the file's permissions; the server will not fall back to "full".`
+      `The config file could not be read (${unreadable}), so ${TOOL_MODE_ENV} may be set in it and not applied. Fix the file's permissions; the server will not fall back to a default.`
     );
   }
   if ((raw === void 0 || raw === "") && configText?.includes(TOOL_MODE_ENV)) {
     throw new Error(
-      `The config file mentions ${TOOL_MODE_ENV} but it was not applied (invalid JSON, a nested block, or a non-string value). Fix the file; the server will not fall back to "full".`
+      `The config file mentions ${TOOL_MODE_ENV} but it was not applied (invalid JSON, a nested block, or a non-string value). Fix the file; the server will not fall back to a default.`
     );
   }
   return parseToolMode(raw);
@@ -112282,6 +112306,7 @@ function registerTool(name2, config2, cb) {
 }
 var toolMode = (() => {
   const config2 = readConfigText();
+  assertConfigReadable(config2);
   return resolveToolMode(process.env, config2.text, config2.unreadable);
 })();
 function readConfigText() {

@@ -59,6 +59,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { READ_ONLY_TOOLS, SENDING_TOOLS, WRITING_TOOLS } from "@/utils/toolMode.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SERVER = join(ROOT, "build", "index.js");
@@ -338,7 +339,10 @@ describe("Guard B: README Tool Reference == the tool surface the server advertis
   });
 
   it("documents no tool the server does not advertise", () => {
-    const phantom = documented.filter((t) => !advertised.includes(t));
+    // Fork: the README keeps upstream's full reference, so a tool the locked mode
+    // hides is not a phantom. toolMode.test.ts ties these sets to src/index.ts.
+    const hidden = new Set([...SENDING_TOOLS, ...READ_ONLY_TOOLS, ...WRITING_TOOLS]);
+    const phantom = documented.filter((t) => !advertised.includes(t) && !hidden.has(t));
     expect(
       phantom,
       `these tools have a "${TOOL_REFERENCE}" entry but the server does not advertise them — a ` +

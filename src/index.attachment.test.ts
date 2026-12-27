@@ -20,7 +20,8 @@ vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
   McpServer: class {
     registerTool(name: string, config: Record<string, unknown>, handler: never) {
       h.handlers.set(name, handler);
-      return { ...config };
+      // Fork: tools outside the locked mode are disabled as they register.
+      return { ...config, disable: () => undefined };
     }
     async connect() {}
   },

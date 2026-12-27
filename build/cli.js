@@ -63433,9 +63433,18 @@ import { readFileSync as readFileSync2, realpathSync as realpathSync2 } from "fs
 import { fileURLToPath } from "url";
 import { parseArgs } from "util";
 
+// src/fork/policy.ts
+var ALLOWED_MODES = ["cleanup", "read_only"];
+var DEFAULT_MODE = "cleanup";
+function assertModeAllowed(mode) {
+  if (ALLOWED_MODES.includes(mode)) return;
+  throw new Error(
+    `This build is locked to the modes ${ALLOWED_MODES.join(" and ")}; "${mode}" is not available and no setting can enable it.`
+  );
+}
+
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
-var TOOL_MODES = ["full", "no_send", "read_only", "cleanup"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
   "send-saved-draft",
   "send-email",
@@ -63485,9 +63494,9 @@ var DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set([
   "set-account-settings"
 ]);
 function parseToolMode(raw) {
-  const value = (raw ?? "").trim().toLowerCase() || "full";
-  if (TOOL_MODES.includes(value)) return value;
-  throw new Error(`${TOOL_MODE_ENV} must be one of ${TOOL_MODES.join(", ")}; got "${raw}".`);
+  const value = (raw ?? "").trim().toLowerCase() || DEFAULT_MODE;
+  assertModeAllowed(value);
+  return value;
 }
 function isToolAllowed(name2, mode) {
   if (mode === "full") return true;

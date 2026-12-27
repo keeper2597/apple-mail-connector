@@ -167,6 +167,7 @@ import { ImapIdleWatcher } from "@/services/imapIdle.js";
 import { fileConfigPath, loadFileConfig } from "@/services/fileConfig.js";
 import { isOrphaned } from "@/utils/orphan.js";
 import { withJsonSchema2020_12 } from "@/utils/jsonSchemaDialect.js";
+import { assertConfigReadable } from "@/fork/policy.js";
 import { isToolAllowed, resolveToolMode, withSafetyAnnotations } from "@/utils/toolMode.js";
 import {
   writeDestructiveAudit,
@@ -591,6 +592,7 @@ function registerTool<
 /** Parsed once, after loadFileConfig() has filled the environment. */
 const toolMode = (() => {
   const config = readConfigText();
+  assertConfigReadable(config);
   return resolveToolMode(process.env, config.text, config.unreadable);
 })();
 
