@@ -14,7 +14,7 @@ import { isToolAllowed } from "@/utils/toolMode.js";
 
 describe("update-saved-draft public contract", () => {
   it("defaults to preview and refuses unknown edit/sending fields", () => {
-    expect(z.object(UPDATE_SAVED_DRAFT_INPUT).parse({ draftId: "imap:YWJj" }).dryRun).toBe(true);
+    expect(z.object(UPDATE_SAVED_DRAFT_INPUT).parse({ draftId: "42" }).dryRun).toBe(true);
     expect(() => SAVED_DRAFT_CHANGES_SCHEMA.parse({ send: true })).toThrow();
     expect(() => SAVED_DRAFT_CHANGES_SCHEMA.parse({})).toThrow();
     expect(() =>
@@ -62,9 +62,9 @@ describe("update-saved-draft public contract", () => {
 
 describe("send-saved-draft public contract", () => {
   it("defaults to preview and classifies the entire tool as outbound", () => {
-    expect(z.object(SEND_SAVED_DRAFT_INPUT).parse({ draftId: "imap:YWJj" }).dryRun).toBe(true);
+    expect(z.object(SEND_SAVED_DRAFT_INPUT).parse({ draftId: "42" }).dryRun).toBe(true);
     expect(
-      z.object(SEND_SAVED_DRAFT_INPUT).safeParse({ draftId: "imap:YWJj", approvedUidValidity: "0" })
+      z.object(SEND_SAVED_DRAFT_INPUT).safeParse({ draftId: "42", approvedUidValidity: "0" })
         .success
     ).toBe(false);
     expect(annotationsFor("send-saved-draft")).toMatchObject({

@@ -23,8 +23,8 @@ describe("MESSAGE_ID_SCHEMA", () => {
     expect(MESSAGE_ID_SCHEMA.parse("999999999")).toBe("999999999");
   });
 
-  it("accepts injection-safe IMAP ids", () => {
-    expect(MESSAGE_ID_SCHEMA.parse("imap:YWJjXzEyMw")).toBe("imap:YWJjXzEyMw");
+  it("rejects IMAP ids", () => {
+    expect(() => MESSAGE_ID_SCHEMA.parse("imap:YWJjXzEyMw")).toThrow("not supported");
   });
 
   it("rejects non-numeric IDs", () => {
@@ -50,8 +50,8 @@ describe("BATCH_IDS_SCHEMA", () => {
     expect(result).toEqual(["1", "2", "3"]);
   });
 
-  it("accepts a batch of IMAP ids", () => {
-    expect(BATCH_IDS_SCHEMA.parse(["imap:YWJj", "imap:ZGVm"])).toEqual(["imap:YWJj", "imap:ZGVm"]);
+  it("rejects a batch holding any IMAP id", () => {
+    expect(() => BATCH_IDS_SCHEMA.parse(["1", "imap:ZGVm"])).toThrow("not supported");
   });
 
   it("rejects empty array", () => {

@@ -12,17 +12,14 @@ import {
   MAX_INLINE_ATTACHMENT_BASE64_INPUT_CHARS,
 } from "@/utils/attachmentLimits.js";
 
-/** A single-message id is EITHER an AppleScript numeric id OR an IMAP composite
- *  token (`imap:<base64url>`, emitted by the IMAP read path). The IMAP form is
- *  base64url so it stays injection-safe; it never reaches AppleScript (it's
- *  decoded and routed to IMAP instead). */
+/** Fork: only Mail.app's numeric ids. Upstream also takes `imap:` ids, which name
+ *  a message over the IMAP backend this build refuses to run. */
 export const MESSAGE_ID_SCHEMA = z
   .string()
-  .regex(/^(\d+|imap:[A-Za-z0-9_-]+)$/, "Message ID must be numeric or an IMAP id (imap:…)");
+  .regex(/^\d+$/, "Message ID must be numeric (imap: ids are not supported)");
 
-/** Batch operations accept numeric (AppleScript) and/or imap: ids (I2) and are
- *  capped to prevent unbounded loops / DoS. Numeric ids run via AppleScript;
- *  imap: ids are grouped by mailbox and applied in a single UID command. */
+/** Batch operations accept the same ids and are capped, so one bad call can only
+ *  reach a few messages. */
 export const BATCH_IDS_SCHEMA = z
   .array(MESSAGE_ID_SCHEMA)
   .min(1, "At least one message ID is required")

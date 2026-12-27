@@ -48,3 +48,50 @@ export function assertConfigReadable({ text, unreadable }: ConfigFile): void {
     throw new Error("The config file must hold a JSON object. Fix or remove it.");
   }
 }
+
+/**
+ * Settings for features this build does not run: mail over IMAP or SMTP, and the
+ * local indexes that need Full Disk Access.
+ */
+const REFUSED_SETTINGS = [
+  "APPLE_MAIL_MCP_IMAP_",
+  "APPLE_MAIL_MCP_SMTP_",
+  "APPLE_MAIL_MCP_ENVELOPE_INDEX",
+  "APPLE_MAIL_MCP_BODY_INDEX",
+  "APPLE_MAIL_MCP_MAIL_DIR",
+];
+
+/**
+ * Stop if any refused setting is present, whatever its value: "off" is refused
+ * too, so nobody has to know which spellings count as off. A blank environment
+ * variable is unset. The config file is searched as text, so a setting nested
+ * where upstream would skip it still counts.
+ */
+export function assertNoRefusedSettings(env: NodeJS.ProcessEnv, { text }: ConfigFile): void {
+  const found = Object.keys(env).filter(
+    (key) => env[key]?.trim() && REFUSED_SETTINGS.some((prefix) => key.startsWith(prefix))
+  );
+  const inFile = REFUSED_SETTINGS.filter((prefix) => text?.includes(prefix));
+  if (found.length === 0 && inFile.length === 0) return;
+  // Names only: a value can be a password.
+  const where = [...found, ...inFile.map((prefix) => `${prefix}… in the config file`)];
+  throw new Error(
+    `This build does not support IMAP, SMTP or the local mail indexes. Remove: ${where.join(", ")}.`
+  );
+}
+
+/** The only keys the config file may set. Everything else in it is ignored. */
+const CONFIG_FILE_KEYS: ReadonlySet<string> = new Set([
+  "APPLE_MAIL_MCP_MODE",
+  "APPLE_MAIL_MCP_DEFAULT_ACCOUNT",
+  "APPLE_MAIL_MCP_SEARCH_DEADLINE_MS",
+  "APPLE_MAIL_MCP_STATS_BUDGET_MS",
+  "APPLE_MAIL_MCP_STATS_DEADLINE_MS",
+  "APPLE_MAIL_MCP_MAX_BUFFER",
+  "APPLE_MAIL_MAX_BYID_SCAN_MAILBOX",
+  "APPLE_MAIL_MAX_SEARCH_MAILBOX",
+]);
+
+export function isConfigFileKeyAllowed(key: string): boolean {
+  return CONFIG_FILE_KEYS.has(key);
+}

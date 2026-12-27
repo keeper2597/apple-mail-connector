@@ -110936,10 +110936,41 @@ function assertConfigReadable({ text, unreadable }) {
     throw new Error("The config file must hold a JSON object. Fix or remove it.");
   }
 }
+var REFUSED_SETTINGS = [
+  "APPLE_MAIL_MCP_IMAP_",
+  "APPLE_MAIL_MCP_SMTP_",
+  "APPLE_MAIL_MCP_ENVELOPE_INDEX",
+  "APPLE_MAIL_MCP_BODY_INDEX",
+  "APPLE_MAIL_MCP_MAIL_DIR"
+];
+function assertNoRefusedSettings(env, { text }) {
+  const found = Object.keys(env).filter(
+    (key) => env[key]?.trim() && REFUSED_SETTINGS.some((prefix) => key.startsWith(prefix))
+  );
+  const inFile = REFUSED_SETTINGS.filter((prefix) => text?.includes(prefix));
+  if (found.length === 0 && inFile.length === 0) return;
+  const where = [...found, ...inFile.map((prefix) => `${prefix}\u2026 in the config file`)];
+  throw new Error(
+    `This build does not support IMAP, SMTP or the local mail indexes. Remove: ${where.join(", ")}.`
+  );
+}
+var CONFIG_FILE_KEYS = /* @__PURE__ */ new Set([
+  "APPLE_MAIL_MCP_MODE",
+  "APPLE_MAIL_MCP_DEFAULT_ACCOUNT",
+  "APPLE_MAIL_MCP_SEARCH_DEADLINE_MS",
+  "APPLE_MAIL_MCP_STATS_BUDGET_MS",
+  "APPLE_MAIL_MCP_STATS_DEADLINE_MS",
+  "APPLE_MAIL_MCP_MAX_BUFFER",
+  "APPLE_MAIL_MAX_BYID_SCAN_MAILBOX",
+  "APPLE_MAIL_MAX_SEARCH_MAILBOX"
+]);
+function isConfigFileKeyAllowed(key) {
+  return CONFIG_FILE_KEYS.has(key);
+}
 
 // src/schemas.ts
 init_attachmentLimits();
-var MESSAGE_ID_SCHEMA = external_exports.string().regex(/^(\d+|imap:[A-Za-z0-9_-]+)$/, "Message ID must be numeric or an IMAP id (imap:\u2026)");
+var MESSAGE_ID_SCHEMA = external_exports.string().regex(/^\d+$/, "Message ID must be numeric (imap: ids are not supported)");
 var BATCH_IDS_SCHEMA = external_exports.array(MESSAGE_ID_SCHEMA).min(1, "At least one message ID is required").max(MAX_BATCH_IDS, `Cannot process more than ${MAX_BATCH_IDS} messages in a single batch`);
 var DATE_FILTER_SCHEMA = external_exports.string().regex(
   /^[a-zA-Z0-9 ,/\-:]+$/,
@@ -111862,6 +111893,10 @@ function loadFileConfig(env = process.env, path3 = fileConfigPath(env)) {
     if (!parsed || typeof parsed !== "object") return applied;
     for (const [k, v] of Object.entries(parsed)) {
       if (typeof v !== "string") continue;
+      if (!isConfigFileKeyAllowed(k)) {
+        console.error(`Ignoring unsupported key in the config file: ${k}`);
+        continue;
+      }
       if (env[k] === void 0 || env[k] === "") {
         env[k] = v;
         applied.push(k);
@@ -112308,6 +112343,7 @@ function registerTool(name2, config2, cb) {
 var toolMode = (() => {
   const config2 = readConfigText();
   assertConfigReadable(config2);
+  assertNoRefusedSettings(process.env, config2);
   return resolveToolMode(process.env, config2.text, config2.unreadable);
 })();
 function readConfigText() {

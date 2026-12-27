@@ -36,7 +36,7 @@ vi.mock("@/services/smtpMailer.js", async (importOriginal) => ({
 }));
 
 beforeAll(async () => {
-  vi.stubEnv("APPLE_MAIL_MCP_IMAP_IDLE", "false");
+  vi.stubEnv("APPLE_MAIL_MCP_IMAP_IDLE", "");
   vi.useFakeTimers();
   const processOn = vi.spyOn(process, "on").mockReturnValue(process);
   const stdinOn = vi.spyOn(process.stdin, "on").mockReturnValue(process.stdin);
