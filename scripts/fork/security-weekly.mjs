@@ -181,7 +181,7 @@ await check("Guardrail tests", () => {
   const summary = r.stdout
     .replace(/\x1b\[[0-9;]*m/g, "")
     .split("\n")
-    .filter((l) => /^\s*(Test Files|Tests) |FAIL/.test(l))
+    .filter((l) => /^\s*(Test Files|Tests|FAIL) /.test(l))
     .join("\n");
   if (r.status === 0) return fence(summary);
   findings.push({ key: `guardrails:${commit}`, title: "A guardrail test fails", detail: fence(summary) });
