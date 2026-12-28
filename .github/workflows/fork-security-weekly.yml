@@ -1,0 +1,44 @@
+# W2: weekly security report. Runs early on Mondays, before the Mac mini's review.
+name: Fork weekly security check
+
+on:
+  schedule:
+    - cron: "23 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  # To read CodeQL results.
+  security-events: read
+
+concurrency: fork-security-weekly
+
+jobs:
+  check:
+    # macOS, like CI, because that is where the server runs.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Get OSV-Scanner
+        env:
+          VERSION: v2.8.1
+          SHA256: 93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/$VERSION/osv-scanner_darwin_arm64"
+          echo "$SHA256  $RUNNER_TEMP/osv-scanner" | shasum -a 256 -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          echo "OSV_SCANNER=$RUNNER_TEMP/osv-scanner" >> "$GITHUB_ENV"
+      - name: Check and report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/fork/security-weekly.mjs
