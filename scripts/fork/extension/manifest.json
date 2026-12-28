@@ -1,0 +1,57 @@
+{
+  "manifest_version": "0.3",
+  "name": "apple-mail-connector",
+  "display_name": "Apple Mail Tidy",
+  "version": "0.1.1",
+  "description": "Helps you tidy Apple Mail: find, read, move, flag and mark messages. It cannot send or delete mail.",
+  "author": { "name": "keeper2597", "url": "https://github.com/keeper2597/apple-mail-connector" },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/keeper2597/apple-mail-connector.git"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "start.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/start.mjs"],
+      "env": { "APPLE_MAIL_CONNECTOR_ALLOW_CHANGES": "${user_config.allow_changes}" }
+    }
+  },
+  "user_config": {
+    "allow_changes": {
+      "type": "boolean",
+      "title": "Allow changes",
+      "description": "Off: Claude can only look at your mail. On: Claude can also move, flag and mark messages.",
+      "default": false,
+      "required": false
+    }
+  },
+  "compatibility": { "platforms": ["darwin"], "runtimes": { "node": ">=20.0.0" } },
+  "tools_generated": false,
+  "tools": [
+    { "name": "batch-flag-messages", "description": "Flag up to 25 messages" },
+    { "name": "batch-mark-as-read", "description": "Mark up to 25 messages as read" },
+    { "name": "batch-mark-as-unread", "description": "Mark up to 25 messages as unread" },
+    { "name": "batch-move-messages", "description": "Move up to 25 messages to another folder" },
+    { "name": "batch-unflag-messages", "description": "Remove the flag from up to 25 messages" },
+    { "name": "doctor", "description": "Check that the connector is set up correctly" },
+    { "name": "flag-message", "description": "Flag one message" },
+    { "name": "get-mail-stats", "description": "Count messages by account and folder" },
+    { "name": "get-message", "description": "Read one message" },
+    { "name": "get-message-headers", "description": "Read a message's technical headers" },
+    { "name": "get-thread", "description": "List the messages in a conversation" },
+    { "name": "get-unread-count", "description": "Count unread messages" },
+    { "name": "health-check", "description": "Check that Mail is responding" },
+    { "name": "list-accounts", "description": "List mail accounts" },
+    { "name": "list-attachments", "description": "List a message's attachments" },
+    { "name": "list-mailboxes", "description": "List folders" },
+    { "name": "list-messages", "description": "List the messages in a folder" },
+    { "name": "mark-as-read", "description": "Mark one message as read" },
+    { "name": "mark-as-unread", "description": "Mark one message as unread" },
+    { "name": "resolve-message-id", "description": "Look up a message's id in Mail" },
+    { "name": "search-messages", "description": "Search for messages" },
+    { "name": "unflag-message", "description": "Remove the flag from one message" }
+  ]
+}

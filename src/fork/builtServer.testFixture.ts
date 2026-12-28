@@ -13,15 +13,16 @@ export type MailAnswers = [scriptContains: string, output: string][];
 
 /**
  * Stands in for `osascript`, so these tests cannot reach a real Mail.app. It logs
- * every script it is given, and fails when no answer matches.
+ * every script it is given, and fails when no answer matches. "hang" never answers.
  */
 const FAKE_OSASCRIPT = `#!${process.execPath}
 const { appendFileSync, readFileSync } = require("node:fs");
 const script = process.argv[3] ?? "";
-appendFileSync(__dirname + "/scripts.log", script + "\\n");
+appendFileSync(__dirname + "/scripts.log", process.argv.slice(3).join("\\n") + "\\n");
 const hit = JSON.parse(readFileSync(__dirname + "/answers.json", "utf8")).find(([t]) => script.includes(t));
 if (!hit) { console.error("execution error: fake Mail has no answer (-1)"); process.exit(1); }
-process.stdout.write(hit[1]);
+if (hit[1] === "hang") setTimeout(() => {}, 60_000);
+else process.stdout.write(hit[1]);
 `;
 
 /** A minimal environment, so the developer's own settings, files and Mail stay out. */
@@ -52,7 +53,10 @@ export function scriptsSent(env: Record<string, string>): string {
 /** The part of a script that moves a message; the server never sends it unless it means to. */
 export const MOVE_COMMAND = "move _msg to destMailbox";
 
-/** Answers for one account whose INBOX goes from `before` to `after` messages in a move. */
+/** Text found only in the script that shows the pop-up. */
+export const POPUP = "display dialog";
+
+/** Answers for one account whose INBOX goes from `before` to `after` messages in a move the person allows. */
 export function mailAnswers(mailboxes: string, moved = 2, before = 10, after = 8): MailAnswers {
   const ok = Array.from({ length: moved }, (_, i) => `${i + 1}\x1fok\x1e`).join("");
   const recon = ["\x1dRECON\x1d", "iCloud", "INBOX", before, after, ""].join("\x1f");
@@ -62,6 +66,7 @@ export function mailAnswers(mailboxes: string, moved = 2, before = 10, after = 8
     ["enabled of account", "true"],
     ["set accountList to {}", "iCloud\x1fa@example.com\x1ftrue"],
     ["set _gpos to {", ok],
+    [POPUP, "Move\n"],
   ];
 }
 
@@ -76,10 +81,11 @@ export function runBundle(name: string, env: Record<string, string>, args: strin
   return { status, stderr };
 }
 
-export async function connect(env: Record<string, string>): Promise<Client> {
+export async function connect(
+  env: Record<string, string>,
+  entry = bundle("index.js")
+): Promise<Client> {
   const client = new Client({ name: "fork-guardrail-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({ command: process.execPath, args: [bundle("index.js")], env })
-  );
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [entry], env }));
   return client;
 }

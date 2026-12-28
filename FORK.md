@@ -4,8 +4,11 @@ A locked-down fork of [`sweetrb/apple-mail-mcp`](https://github.com/sweetrb/appl
 It lets an assistant help tidy Apple Mail: read, move, flag and mark messages.
 Sending, deleting, creating rules and changing settings are blocked in code.
 
-**Status:** all the guardrails below are built and tested against a simulated Mail. None of it
-has been tried on a real Mail app yet, so do not use it on real mail.
+**Status:** all the guardrails below are tested against a simulated Mail. Manual tests on real Mail,
+using test folders only, found that every move took exactly the messages requested. With 0.1.0,
+"delete" moved 55 messages without asking, so 0.1.1 added the pop-up (G8). On real Mail, Cancel
+stopped a move and Move allowed one. Not tried there with 0.1.1: letting the pop-up time out, and
+asking for a move with "Allow changes" off.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
@@ -30,6 +33,7 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 | G5  | Every move is logged, and refused if the log can't be written. If more messages leave a mailbox than requested, all changes stop until a person clears it; reading still works                                                                                                           |
 | G6  | Text from emails is wrapped in a random boundary and marked as untrusted. The server's instructions ask for a summary and a yes before any move                                                                                                                                          |
 | G7  | Any IMAP, SMTP or local index setting stops the server; `imap:` ids refused; config file keys allow-listed; package marked private                                                                                                                                                       |
+| G8  | Every batch move needs a click on Move in a Mac pop-up. Cancel, no answer in 45 seconds, or any error means nothing moves. It comes from the server, so the model and the app's approval settings can't skip it                                                                          |
 
 ## The log, and clearing a stop
 
@@ -37,6 +41,18 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 - A stop is saved in `~/Library/Application Support/apple-mail-connector/changes-stopped.json`, so restarting does not lift it.
 - To clear one: read the log, quit Claude, delete that file, reopen Claude.
 - A stop can be a false alarm. Mail moved elsewhere at the same moment, such as on a phone or by a rule, looks the same.
+
+## Packaging for the Claude desktop app
+
+`scripts/fork/package.sh` builds `dist/apple-mail-connector-<version>.mcpb` and prints its SHA-256.
+It refuses to run with uncommitted changes. The same commit gives the same hash, so a release can
+be rebuilt and compared. To check a download: `shasum -a 256 <file>`.
+
+- The version is in `scripts/fork/extension/manifest.json`. Raise it for each release.
+- It has one setting, "Allow changes", off by default. Off runs `read_only`; on runs `cleanup`. If the setting is missing or garbled, it runs `read_only`. The package ignores `APPLE_MAIL_MCP_MODE`.
+- It runs on the Node built into Claude, so nothing else needs installing.
+- It has no auto-update. Publishing and installing are done by hand.
+- When macOS asks, allow Claude to control Mail. Don't grant Full Disk Access; it isn't needed.
 
 ## Watching upstream
 
@@ -68,12 +84,15 @@ The clone doesn't update itself. Run `git pull` there after changing the script.
 ## Known limits
 
 - `codex/` still launches upstream's npm package, which has none of these limits. Don't install the Codex plugin from this repo.
+- The package can't set Claude's approval for each tool. Whoever installs it can add that by hand.
 - Protected mailbox names are matched in English only, against a fixed list in `src/fork/safeMoves.ts`.
 - The circuit breaker compares message counts, which Mail can report late. It can miss an extra message.
 - The log can't name the messages that left a mailbox of more than 2,000. The result says so when that happens.
 - Marking one message by id (`mark-as-read`, `flag-message` and their opposites) takes no source mailbox. Upstream refuses an id it finds in several mailboxes.
 - The boundary is in a result's text. The structured copy has a notice beside the email's fields, not a boundary around each one.
-- "Ask before moving" is an instruction to the model, not a control. Require approval for `batch-move-messages` in the client.
+- The pop-up shows how many messages would move and between which folders, not which messages. The list in the chat comes from the model.
+- The pop-up needs a person at the Mac. Marking and flagging do not ask.
+- "Ask before moving" in the chat is an instruction to the model, not a control. The pop-up (G8) is the control.
 - G6 lowers the risk of prompt injection but does not remove it. G1 to G4 are the real controls.
 - Upstream issue #155 (batch operations affecting unselected messages) has no confirmed cause. G4 and G5 reduce the risk; they do not fix it.
 
