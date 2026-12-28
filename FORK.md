@@ -38,6 +38,33 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 - To clear one: read the log, quit Claude, delete that file, reopen Claude.
 - A stop can be a false alarm. Mail moved elsewhere at the same moment, such as on a phone or by a rule, looks the same.
 
+## Watching upstream
+
+`UPSTREAM.json` holds the last upstream commit a person reviewed. Three jobs look for anything newer. They only report: nothing merges or installs itself.
+
+|                                     | When                       | What it does                                                                                                                                                                                                                    |
+| ----------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W1, `fork-upstream-watch.yml`       | Daily                      | Opens or updates one `upstream-update` issue with the commits, changelog, changed files and new tools. Adds `sensitive` if the change touches code the guardrails depend on. Closes the issue once the commit has been reviewed |
+| W2, `fork-security-weekly.yml`      | Mondays                    | Rewrites one `security-weekly` issue, even when clean. New findings also open a `security-alert` issue. A check that can't run counts as a finding                                                                              |
+| W3, `scripts/fork/weekly-review.sh` | Mondays at 10:00, on a Mac | Asks Claude whether a change reveals a hole in this version or weakens a guardrail, and posts the answer on the `upstream-update` issue. Also restarts W1 or W2 if they have stopped, and opens a `watch-broken` issue          |
+
+- Closing a `security-alert` issue means its findings are dealt with. They won't be reported again.
+- No news isn't good news: if the `security-weekly` issue is more than 8 days old, something broke. Nothing watches W3 itself.
+- In W3, Claude can only read files in one temporary folder. It has no shell, network or connectors. The script posts its answer, and this repo is public, so the answer is too.
+- To test, run W1 by hand from the Actions tab with an older commit, or run `weekly-review.sh --dry-run --reviewed-commit <full commit id>`. The next normal W1 run closes a test issue.
+
+### Setting up W3
+
+The Mac needs `git`, `gh` and a signed-in `claude`.
+
+1. On GitHub, create a fine-grained token for this repository only: Contents read, Issues write, Actions write. Note when it expires.
+2. Save it in the Keychain. This asks for the token without showing it: `security add-generic-password -a "$USER" -s apple-mail-connector-github -T /usr/bin/security -w`
+3. Clone this repo outside Documents, which macOS protects from background jobs: `git clone https://github.com/keeper2597/apple-mail-connector.git ~/apple-mail-connector-watch`
+4. Try it: `~/apple-mail-connector-watch/scripts/fork/weekly-review.sh --dry-run`
+5. Schedule it: `~/apple-mail-connector-watch/scripts/fork/weekly-review.sh --install`
+
+The clone doesn't update itself. Run `git pull` there after changing the script.
+
 ## Known limits
 
 - `codex/` still launches upstream's npm package, which has none of these limits. Don't install the Codex plugin from this repo.

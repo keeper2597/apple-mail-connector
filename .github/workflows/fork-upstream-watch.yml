@@ -1,0 +1,32 @@
+# W1: report upstream changes since the last reviewed commit. Never merges anything.
+name: Fork upstream watch
+
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+    inputs:
+      reviewed_commit:
+        description: "Test only: compare with this older full commit id"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: fork-upstream-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_COMMIT: ${{ inputs.reviewed_commit }}
+        run: node scripts/fork/upstream-watch.mjs
