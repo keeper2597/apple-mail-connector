@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "apple-mail-connector",
   "display_name": "Apple Mail Tidy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Helps you tidy Apple Mail: find, read, move, flag and mark messages. It cannot send or delete mail.",
   "author": { "name": "keeper2597", "url": "https://github.com/keeper2597/apple-mail-connector" },
   "license": "MIT",

@@ -1,5 +1,5 @@
 /**
- * G5: a log of every move, and a circuit breaker that stops all changes when a
+ * G5: a log of every move, a pop-up a person answers first, and a circuit breaker that stops all changes when a
  * move takes more messages out of a mailbox than it was asked to.
  *
  * @module fork/changeGuard
@@ -23,6 +23,7 @@ import {
   AUDIT_SUBJECTS_ENV,
   type DestructiveOpReport,
 } from "@/services/auditLog.js";
+import { whyNotApproved, type MoveRequest } from "@/fork/confirmMove.js";
 import { errorResponse, type ToolResponse } from "@/tools/respond.js";
 import { CLEANUP_READ_TOOLS } from "@/utils/toolMode.js";
 
@@ -155,24 +156,38 @@ export function guardChange<A extends unknown[]>(
     const turn = lastChange.then(async () => {
       const refusal = whyStopped();
       if (refusal) return errorResponse(refusal);
-      return tool === MOVE_TOOL ? loggedMove(tool, args[0], () => run(...args)) : run(...args);
+      return tool === MOVE_TOOL
+        ? approvedMove(tool, args[0] as MoveRequest, args[1], () => run(...args))
+        : run(...args);
     });
     lastChange = turn.catch(() => undefined);
     return turn;
   };
 }
 
-/** Log a move before it runs, which proves the log is writable, and again after. */
-async function loggedMove(
+/**
+ * Run a move only if a person allows it in the pop-up. Logged before asking, which
+ * proves the log is writable, then with the answer, and again after.
+ */
+async function approvedMove(
   tool: string,
-  args: unknown,
+  args: MoveRequest,
+  extra: unknown,
   run: () => ToolResponse | Promise<ToolResponse>
 ): Promise<ToolResponse> {
+  let refusal: string | undefined;
   try {
     appendLog({ event: "move-requested", tool, args });
+    refusal = await whyNotApproved(args, (extra as { signal?: AbortSignal } | undefined)?.signal);
+    appendLog({ event: refusal ? "move-not-approved" : "move-approved", tool, reason: refusal });
   } catch (error) {
     return errorResponse(
       `Nothing was moved: the log at ${LOG_PATH} could not be written (${reason(error)}).`
+    );
+  }
+  if (refusal) {
+    return errorResponse(
+      `Nothing was moved: ${refusal}. Tell the person, and don't try again unless they ask.`
     );
   }
   const result = await run();

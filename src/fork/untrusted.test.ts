@@ -105,6 +105,7 @@ describe("the built server", () => {
     const instructions = client.getInstructions();
     expect(instructions).toContain("untrusted data");
     expect(instructions).toContain("wait for a yes");
+    expect(instructions).toContain('asked to "delete" is not that yes');
     expect(instructions).toContain('"To Delete"');
   });
 });

@@ -67,8 +67,9 @@ describe("the log", () => {
     expect(text).not.toContain("STOPPED");
 
     const lines = readFileSync(logPath(env), "utf8").trim().split("\n");
-    const [requested, effect, finished] = lines.map((line) => JSON.parse(line));
-    expect(lines).toHaveLength(3);
+    const [requested, approved, effect, finished] = lines.map((line) => JSON.parse(line));
+    expect(lines).toHaveLength(4);
+    expect(approved).toMatchObject({ event: "move-approved" });
     expect(requested).toMatchObject({ event: "move-requested", args: MOVE });
     expect(effect).toMatchObject({
       subjectsLogged: false,
