@@ -4,10 +4,11 @@ A locked-down fork of [`sweetrb/apple-mail-mcp`](https://github.com/sweetrb/appl
 It lets an assistant help tidy Apple Mail: read, move, flag and mark messages.
 Sending, deleting, creating rules and changing settings are blocked in code.
 
-**Status:** all the guardrails below are tested against a simulated Mail. A first manual test on real
-Mail (version 0.1.0, test folders only) moved exactly the messages requested, but "delete" moved 55
-messages without asking. Version 0.1.1 adds the pop-up (G8) and has not been retested on real Mail, so
-do not use it on real mail yet.
+**Status:** all the guardrails below are tested against a simulated Mail. Manual tests on real Mail,
+using test folders only, found that every move took exactly the messages requested. With 0.1.0,
+"delete" moved 55 messages without asking, so 0.1.1 added the pop-up (G8). On real Mail, Cancel
+stopped a move and Move allowed one. Not tried there with 0.1.1: letting the pop-up time out, and
+asking for a move with "Allow changes" off.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
