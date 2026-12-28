@@ -39,7 +39,7 @@ describe("what counts as notable", () => {
 
   it("finds every tool the server registers", () => {
     const names = lib.toolNames(readFileSync("src/index.ts", "utf8"));
-    expect(names).toHaveLength(56);
+    expect(names).toHaveLength(57);
     expect(names).toContain("send-email");
     expect(lib.toolNames('server.tool("x-y", {})')).toEqual(["x-y"]);
   });

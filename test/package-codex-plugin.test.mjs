@@ -155,8 +155,8 @@ test("produces a deterministic, self-contained archive with unchanged source lau
     first.version
   );
   const tools = responses.find((response) => response.id === 2).result.tools;
-  // Fork: the locked mode offers 22 tools (src/fork/lock.test.ts checks which).
-  assert.equal(tools.length, 22);
+  // Fork: the locked mode offers 23 tools (src/fork/lock.test.ts checks which).
+  assert.equal(tools.length, 23);
   assert.ok(!tools.some((tool) => tool.name === "update-saved-draft"));
 });
 

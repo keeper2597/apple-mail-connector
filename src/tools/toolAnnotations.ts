@@ -65,6 +65,7 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotations>> = {
   "use-template": WRITE, // creates a draft
   "move-message": WRITE,
   "batch-move-messages": WRITE,
+  "review-to-delete": WRITE, // Fork: opens a page; a person confirms any delete there
   "mark-as-read": IDEMPOTENT_WRITE,
   "mark-as-unread": IDEMPOTENT_WRITE,
   "flag-message": IDEMPOTENT_WRITE,

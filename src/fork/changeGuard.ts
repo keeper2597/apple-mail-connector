@@ -72,7 +72,8 @@ function writePrivate(path: string, text: string, flags: number): void {
   }
 }
 
-function appendLog(record: Record<string, unknown>): void {
+/** Add one line to the log, or throw. */
+export function appendLog(record: Record<string, unknown>): void {
   if ((statOrMissing(LOG_PATH)?.size ?? 0) >= MAX_LOG_BYTES) {
     if (statOrMissing(`${LOG_PATH}.1`)) renameSync(`${LOG_PATH}.1`, `${LOG_PATH}.2`);
     renameSync(LOG_PATH, `${LOG_PATH}.1`);
@@ -91,7 +92,7 @@ const HOW_TO_RESUME =
   `they quit Claude, delete ${STOP_PATH}, and reopen Claude.`;
 
 /** Why changes are not allowed right now, or undefined when they are. */
-function whyStopped(): string | undefined {
+export function whyStopped(): string | undefined {
   try {
     if (!stopped && !statOrMissing(STOP_PATH)) return undefined;
   } catch (error) {
@@ -142,6 +143,13 @@ export function checkMoveReport(report: DestructiveOpReport): string[] {
 
 let lastChange: Promise<unknown> = Promise.resolve();
 
+/** Run one change after any already running. Whoever calls this checks whyStopped() inside. */
+export function inTurn<T>(change: () => Promise<T>): Promise<T> {
+  const turn = lastChange.then(change);
+  lastChange = turn.catch(() => undefined);
+  return turn;
+}
+
 /**
  * Wrap a tool that can change mail; anything not known to be a read counts.
  * Changes run one at a time and are checked when their turn comes, so one that
@@ -152,17 +160,14 @@ export function guardChange<A extends unknown[]>(
   run: (...args: A) => ToolResponse | Promise<ToolResponse>
 ): (...args: A) => ToolResponse | Promise<ToolResponse> {
   if (CLEANUP_READ_TOOLS.has(tool)) return run;
-  return (...args) => {
-    const turn = lastChange.then(async () => {
+  return (...args) =>
+    inTurn(async () => {
       const refusal = whyStopped();
       if (refusal) return errorResponse(refusal);
       return tool === MOVE_TOOL
         ? approvedMove(tool, args[0] as MoveRequest, args[1], () => run(...args))
         : run(...args);
     });
-    lastChange = turn.catch(() => undefined);
-    return turn;
-  };
 }
 
 /**

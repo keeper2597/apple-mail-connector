@@ -2,13 +2,15 @@
 
 A locked-down fork of [`sweetrb/apple-mail-mcp`](https://github.com/sweetrb/apple-mail-mcp) (MIT, copyright Rob Sweet).
 It lets an assistant help tidy Apple Mail: read, move, flag and mark messages.
-Sending, deleting, creating rules and changing settings are blocked in code.
+Sending, creating rules and changing settings are blocked in code. So is deleting, except by a person on
+the review page (G9).
 
 **Status:** all the guardrails below are tested against a simulated Mail. Manual tests on real Mail,
 using test folders only, found that every move took exactly the messages requested. With 0.1.0,
 "delete" moved 55 messages without asking, so 0.1.1 added the pop-up (G8). On real Mail, Cancel
-stopped a move and Move allowed one. Not tried there with 0.1.1: letting the pop-up time out, and
-asking for a move with "Allow changes" off.
+and an unanswered pop-up both stopped a move, and Move allowed one. The review page (G9, version
+0.2.0) deleted 9 messages and put 1 back, exactly as chosen. Not tried on real Mail: Cancel on the
+review page, and asking for a move with "Allow changes" off.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
@@ -26,7 +28,7 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 
 |     |                                                                                                                                                                                                                                                                                          |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G1  | A `cleanup` mode that allow-lists 22 tools, so tools added upstream stay off. `read_only` offers the 13 of them that change nothing                                                                                                                                                      |
+| G1  | A `cleanup` mode that allow-lists 23 tools, so tools added upstream stay off. `read_only` offers the 13 of them that change nothing                                                                                                                                                      |
 | G2  | Mode locked to `cleanup` (default) or `read_only`; anything else, or a config file that can't be used, stops the server                                                                                                                                                                  |
 | G3  | At most 25 messages per batch                                                                                                                                                                                                                                                            |
 | G4  | Moves need the source mailbox, source account and destination account, and stay within one account. The destination must be in the account's mailbox list and can't be a trash, junk, drafts, sent or outbox mailbox. Batch flag and mark tools also need the source mailbox and account |
@@ -34,6 +36,7 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 | G6  | Text from emails is wrapped in a random boundary and marked as untrusted. The server's instructions ask for a summary and a yes before any move                                                                                                                                          |
 | G7  | Any IMAP, SMTP or local index setting stops the server; `imap:` ids refused; config file keys allow-listed; package marked private                                                                                                                                                       |
 | G8  | Every batch move needs a click on Move in a Mac pop-up. Cancel, no answer in 45 seconds, or any error means nothing moves. It comes from the server, so the model and the app's approval settings can't skip it                                                                          |
+| G9  | `review-to-delete` opens a page that lists "To Delete". A person marks what to keep and deletes the rest. No tool deletes. A Mac pop-up confirms, kept messages go back to the inbox first, and if any can't, nothing is deleted                                                         |
 
 ## The log, and clearing a stop
 
@@ -53,6 +56,15 @@ be rebuilt and compared. To check a download: `shasum -a 256 <file>`.
 - It runs on the Node built into Claude, so nothing else needs installing.
 - It has no auto-update. Publishing and installing are done by hand.
 - When macOS asks, allow Claude to control Mail. Don't grant Full Disk Access; it isn't needed.
+
+## The review page
+
+- It is served by the connector on this Mac only, at an address with a one-time key. The model isn't told the address.
+- The list is fixed when the page opens. Mail that reaches "To Delete" later isn't on it and isn't touched. It shows up to 500 messages.
+- Deleting is Mail's own delete, so messages go where the account's settings send them, normally Trash.
+- Every step is logged, and the circuit breaker (G5) covers it.
+- The page stops working after 30 unused minutes, when a new one opens, or when Claude quits.
+- A model that can control the browser could press the button, but not answer the pop-up. One that can control the whole Mac could do both.
 
 ## Watching upstream
 

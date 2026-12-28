@@ -1503,6 +1503,16 @@ source mailbox. See [Auditing destructive operations](#auditing-destructive-oper
 
 **⚠️ Safety:** Destructive. Requires explicit user confirmation; search/list first to confirm the message ids.
 
+#### `review-to-delete`
+
+Only in this fork. Opens a page in the person's web browser that lists their `To Delete` mailbox. They mark what to keep and delete the rest there. The call itself changes no mail.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `account` | string | Yes | Account to review |
+
+---
+
 #### `batch-move-messages`
 
 | Parameter       | Type     | Required | Description                                                                                                      |

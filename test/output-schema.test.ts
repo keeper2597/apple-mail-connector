@@ -103,7 +103,8 @@ describe("outputSchema contract (real server over stdio)", () => {
     for (const name of ["send-email", "send-serial-email", "reply-to-message", "forward-message"]) {
       expect(names).not.toContain(name);
     }
-    expect(names.filter((name) => name.includes("delete"))).toEqual([]);
+    // It opens a page where a person deletes; the model has no tool that does.
+    expect(names.filter((name) => name.includes("delete"))).toEqual(["review-to-delete"]);
   });
 
   it("every outputSchema is permissive — no required fields", async () => {

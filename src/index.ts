@@ -167,6 +167,7 @@ import { ImapIdleWatcher } from "@/services/imapIdle.js";
 import { fileConfigPath, loadFileConfig } from "@/services/fileConfig.js";
 import { isOrphaned } from "@/utils/orphan.js";
 import { withJsonSchema2020_12 } from "@/utils/jsonSchemaDialect.js";
+import { REVIEW_FOLDER, openReview } from "@/fork/review.js";
 import { checkMoveReport, guardChange, pinAuditSettings } from "@/fork/changeGuard.js";
 import { assertConfigReadable, assertNoRefusedSettings } from "@/fork/policy.js";
 import { SERVER_INSTRUCTIONS, markUntrusted } from "@/fork/untrusted.js";
@@ -2459,6 +2460,50 @@ registerTool(
     async ({ ids, mailbox, account, sourceMailbox, sourceAccount }) =>
       runBatchMove(batchMutationDeps, { ids, mailbox, account, sourceMailbox, sourceAccount }),
     "Error batch moving messages"
+  )
+);
+
+// --- review-to-delete (fork) ---
+
+registerTool(
+  "review-to-delete",
+  {
+    description:
+      'Use when: the person wants to empty, check or delete what is in their "To Delete" mailbox.\nReturns: how many messages the page shows. It opens a page in their web browser where they mark what to keep and delete the rest; kept messages go back to the inbox. This call itself changes no mail.\nDo not use when: they only want to know what is in the mailbox (use list-messages).\nSafety: only the person may use the page. You cannot see what they choose. Do not open, read or click the page with any other tool.',
+    inputSchema: {
+      account: z.string().regex(/\S/, "account is required").describe("Account to review"),
+    },
+    outputSchema: { shown: z.number().optional() },
+  },
+  withErrorHandling(
+    async ({ account }) =>
+      openReview(
+        {
+          hasAccount: (name) => mailManager.listAccounts().some((a) => a.name === name),
+          mailboxes: (name) => mailManager.listMailboxesChecked(name),
+          list: (name, limit) =>
+            mailManager.listMessagesWithDiagnostics(REVIEW_FOLDER, name, limit),
+          read: (name, id) =>
+            mailManager.getMessageContent(id, false, { account: name, mailbox: REVIEW_FOLDER })
+              ?.plainText,
+          putBack: (name, ids) =>
+            runBatchMove(batchMutationDeps, {
+              ids,
+              mailbox: "INBOX",
+              account: name,
+              sourceMailbox: REVIEW_FOLDER,
+              sourceAccount: name,
+            }),
+          remove: (name, ids) =>
+            runBatchDelete(batchMutationDeps, {
+              ids,
+              sourceMailbox: REVIEW_FOLDER,
+              sourceAccount: name,
+            }),
+        },
+        account
+      ),
+    "Error opening the review page"
   )
 );
 

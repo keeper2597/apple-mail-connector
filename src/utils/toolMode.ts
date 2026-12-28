@@ -65,6 +65,8 @@ export const READ_ONLY_TOOLS = new Set([
 
 /** Tools that write without sending. get-message-rfc822 writes a file when given savePath. */
 export const WRITING_TOOLS = new Set([
+  // Fork: opens a page where a person, not the model, empties "To Delete".
+  "review-to-delete",
   "get-message-rfc822",
   "create-draft",
   "update-saved-draft",
@@ -119,6 +121,7 @@ export const CLEANUP_READ_TOOLS = new Set([
  */
 export const CLEANUP_TOOLS = new Set([
   ...CLEANUP_READ_TOOLS,
+  "review-to-delete",
   "batch-move-messages",
   "mark-as-read",
   "mark-as-unread",

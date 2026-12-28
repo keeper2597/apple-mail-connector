@@ -1,6 +1,6 @@
 You are reviewing updates to an open-source project that a locked-down fork is based on.
 
-The fork is an MCP server that lets an assistant tidy Apple Mail. It may read, move, flag and mark messages. It must never send or delete mail, create rules or change settings. Its limits, G1 to G7, are described in `ours/FORK.md` and built in `ours/src/fork/` and `ours/src/utils/toolMode.ts`.
+The fork is an MCP server that lets an assistant tidy Apple Mail. It may read, move, flag and mark messages. It must never send mail, create rules or change settings. No tool may delete mail: only a person can, on the review page that `review-to-delete` opens, after a Mac pop-up. Its limits, G1 to G9, are described in `ours/FORK.md` and built in `ours/src/fork/` and `ours/src/utils/toolMode.ts`.
 
 Files in this folder:
 - `ours/`: the fork's source, which is the version people are running
