@@ -167,13 +167,10 @@ import { ImapIdleWatcher } from "@/services/imapIdle.js";
 import { fileConfigPath, loadFileConfig } from "@/services/fileConfig.js";
 import { isOrphaned } from "@/utils/orphan.js";
 import { withJsonSchema2020_12 } from "@/utils/jsonSchemaDialect.js";
+import { checkMoveReport, guardChange, pinAuditSettings } from "@/fork/changeGuard.js";
 import { assertConfigReadable, assertNoRefusedSettings } from "@/fork/policy.js";
 import { isToolAllowed, resolveToolMode, withSafetyAnnotations } from "@/utils/toolMode.js";
-import {
-  writeDestructiveAudit,
-  reconciliationWarnings,
-  type DestructiveOpReport,
-} from "@/services/auditLog.js";
+import { writeDestructiveAudit, type DestructiveOpReport } from "@/services/auditLog.js";
 import { BODY_INDEX_BUILDER_ARG, fileIdentity, runBuilderProcess } from "@/utils/bodyIndexBuild.js";
 import { realClock } from "@/utils/bodyIndex.js";
 import { loadSqlite } from "@/utils/envelopeIndex.js";
@@ -200,6 +197,7 @@ if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
 // Load file-based config FIRST (2.1.1) — before anything reads APPLE_MAIL_MCP_*.
 // Lets users configure the server when the host app strips the MCP env block.
 loadFileConfig();
+pinAuditSettings(process.env); // Fork: G5
 
 // =============================================================================
 // Shared Validation Schemas
@@ -578,7 +576,7 @@ function registerTool<
       ...config,
       annotations: withSafetyAnnotations(name, annotationsFor(name, config.annotations)),
     },
-    cb
+    guardChange(name, cb as never) as typeof cb // Fork: G5
   );
   // A disabled tool is neither listed nor callable (see toolMode.ts).
   if (!isToolAllowed(name, toolMode)) tool.disable();
@@ -643,7 +641,7 @@ function collectForensics(
   writeDestructiveAudit({ tool, args, serverVersion: version }, report);
   return {
     ...(report.countDeltas.length > 0 ? { countDelta: report.countDeltas } : {}),
-    warnings: reconciliationWarnings(report),
+    warnings: checkMoveReport(report), // Fork: G5
   };
 }
 

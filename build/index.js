@@ -425,11 +425,11 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (!names[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -446,10 +446,10 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -510,8 +510,8 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names, constants2) {
+        this.code = optimizeExpr(this.code, names, constants2);
         return this;
       }
       get names() {
@@ -540,12 +540,12 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
           nodes.splice(i, 1);
@@ -598,12 +598,12 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3;
-        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a3 = this.else) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        if (!(super.optimizeNames(names, constants2) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names, constants2);
         return this;
       }
       get names() {
@@ -626,10 +626,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names, constants2);
         return this;
       }
       get names() {
@@ -665,10 +665,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names, constants2);
         return this;
       }
       get names() {
@@ -710,11 +710,11 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a3, _b;
-        super.optimizeNames(names, constants);
-        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names, constants2);
+        (_a3 = this.catch) === null || _a3 === void 0 ? void 0 : _a3.optimizeNames(names, constants2);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -1015,7 +1015,7 @@ var require_codegen = __commonJS({
     function addExprNames(names, from) {
       return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names, constants2) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -1030,14 +1030,14 @@ var require_codegen = __commonJS({
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
+        const c = constants2[n.str];
         if (c === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -7303,15 +7303,15 @@ function createCallStop(timing, deadlineMs, envVar = SEARCH_DEADLINE_ENV) {
   };
 }
 function describeStop(signal) {
-  const reason = signal?.reason;
-  if (reason && typeof reason === "object" && reason.kind === "deadline") {
-    return `the ${Math.round(reason.deadlineMs / 1e3)}s search deadline (${reason.envVar})`;
+  const reason2 = signal?.reason;
+  if (reason2 && typeof reason2 === "object" && reason2.kind === "deadline") {
+    return `the ${Math.round(reason2.deadlineMs / 1e3)}s search deadline (${reason2.envVar})`;
   }
   return "the request being cancelled";
 }
 function stoppedByDeadline(signal) {
-  const reason = signal?.reason;
-  return !!reason && typeof reason === "object" && reason.kind === "deadline";
+  const reason2 = signal?.reason;
+  return !!reason2 && typeof reason2 === "object" && reason2.kind === "deadline";
 }
 function raceStop(work, signal) {
   if (!signal) return work;
@@ -9337,7 +9337,7 @@ var require_thread_stream = __commonJS({
     var { version: version4 } = require_package();
     var { EventEmitter: EventEmitter7 } = __require("events");
     var { Worker } = __require("worker_threads");
-    var { join: join12 } = __require("path");
+    var { join: join13 } = __require("path");
     var { pathToFileURL } = __require("url");
     var { wait } = require_wait();
     var {
@@ -9388,7 +9388,7 @@ var require_thread_stream = __commonJS({
     function createWorker(stream, opts) {
       const { filename, workerData } = opts;
       const bundlerOverrides = "__bundlerPathsOverrides" in globalThis ? globalThis.__bundlerPathsOverrides : {};
-      const toExecute = bundlerOverrides["thread-stream-worker"] || join12(__dirname, "lib", "worker.js");
+      const toExecute = bundlerOverrides["thread-stream-worker"] || join13(__dirname, "lib", "worker.js");
       const worker = new Worker(toExecute, {
         ...opts.workerOpts,
         name: opts.workerOpts?.name || "thread-stream",
@@ -9552,7 +9552,7 @@ var require_thread_stream = __commonJS({
         }
         if (this[kImpl].flushing && this[kImpl].bufLen + dataBuf.length >= MAX_STRING) {
           try {
-            writeSync(this);
+            writeSync2(this);
             this[kImpl].flushing = true;
           } catch (err) {
             destroy(this, err);
@@ -9563,7 +9563,7 @@ var require_thread_stream = __commonJS({
         this[kImpl].bufLen += dataBuf.length;
         if (this[kImpl].sync) {
           try {
-            writeSync(this);
+            writeSync2(this);
             return true;
           } catch (err) {
             destroy(this, err);
@@ -9598,7 +9598,7 @@ var require_thread_stream = __commonJS({
         if (this[kImpl].destroyed) {
           return;
         }
-        writeSync(this);
+        writeSync2(this);
         flushSync(this);
       }
       unref() {
@@ -9802,7 +9802,7 @@ var require_thread_stream = __commonJS({
         destroy(stream, err);
       }
     }
-    function writeSync(stream) {
+    function writeSync2(stream) {
       const cb = () => {
         if (stream[kImpl].ending) {
           end(stream);
@@ -9856,7 +9856,7 @@ var require_transport = __commonJS({
     var { createRequire: createRequire2 } = __require("module");
     var { existsSync: existsSync8 } = __require("node:fs");
     var getCallers = require_caller();
-    var { join: join12, isAbsolute: isAbsolute2, sep: sep2 } = __require("node:path");
+    var { join: join13, isAbsolute: isAbsolute2, sep: sep2 } = __require("node:path");
     var { fileURLToPath: fileURLToPath2 } = __require("node:url");
     var sleep2 = require_atomic_sleep();
     var onExit = require_on_exit_leak_free();
@@ -10009,7 +10009,7 @@ var require_transport = __commonJS({
         throw new Error("only one of target or targets can be specified");
       }
       if (targets) {
-        target = bundlerOverrides["pino-worker"] || join12(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join13(__dirname, "worker.js");
         options.targets = targets.filter((dest) => dest.target).map((dest) => {
           return {
             ...dest,
@@ -10027,7 +10027,7 @@ var require_transport = __commonJS({
           });
         });
       } else if (pipeline3) {
-        target = bundlerOverrides["pino-worker"] || join12(__dirname, "worker.js");
+        target = bundlerOverrides["pino-worker"] || join13(__dirname, "worker.js");
         options.pipelines = [pipeline3.map((dest) => {
           return {
             ...dest,
@@ -10050,7 +10050,7 @@ var require_transport = __commonJS({
           return origin;
         }
         if (origin === "pino/file") {
-          return join12(__dirname, "..", "file.js");
+          return join13(__dirname, "..", "file.js");
         }
         let fixTarget2;
         for (const filePath of callers) {
@@ -11030,7 +11030,7 @@ var require_safe_stable_stringify = __commonJS({
               return circularValue;
             }
             let res = "";
-            let join12 = ",";
+            let join13 = ",";
             const originalIndentation = indentation;
             if (Array.isArray(value)) {
               if (value.length === 0) {
@@ -11044,7 +11044,7 @@ var require_safe_stable_stringify = __commonJS({
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join12 = `,
+                join13 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -11052,13 +11052,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join12;
+                res += join13;
               }
               const tmp = stringifyFnReplacer(String(i), value, stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join12}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join13}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -11079,7 +11079,7 @@ ${originalIndentation}`;
             let separator = "";
             if (spacer !== "") {
               indentation += spacer;
-              join12 = `,
+              join13 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -11093,13 +11093,13 @@ ${indentation}`;
               const tmp = stringifyFnReplacer(key2, value, stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join12;
+                separator = join13;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...":${whitespace}"${getItemCount(removedKeys)} not stringified"`;
-              separator = join12;
+              separator = join13;
             }
             if (spacer !== "" && separator.length > 1) {
               res = `
@@ -11140,7 +11140,7 @@ ${originalIndentation}`;
             }
             const originalIndentation = indentation;
             let res = "";
-            let join12 = ",";
+            let join13 = ",";
             if (Array.isArray(value)) {
               if (value.length === 0) {
                 return "[]";
@@ -11153,7 +11153,7 @@ ${originalIndentation}`;
                 indentation += spacer;
                 res += `
 ${indentation}`;
-                join12 = `,
+                join13 = `,
 ${indentation}`;
               }
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
@@ -11161,13 +11161,13 @@ ${indentation}`;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
                 res += tmp2 !== void 0 ? tmp2 : "null";
-                res += join12;
+                res += join13;
               }
               const tmp = stringifyArrayReplacer(String(i), value[i], stack, replacer, spacer, indentation);
               res += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res += `${join12}"... ${getItemCount(removedKeys)} not stringified"`;
+                res += `${join13}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               if (spacer !== "") {
                 res += `
@@ -11180,7 +11180,7 @@ ${originalIndentation}`;
             let whitespace = "";
             if (spacer !== "") {
               indentation += spacer;
-              join12 = `,
+              join13 = `,
 ${indentation}`;
               whitespace = " ";
             }
@@ -11189,7 +11189,7 @@ ${indentation}`;
               const tmp = stringifyArrayReplacer(key2, value[key2], stack, replacer, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}:${whitespace}${tmp}`;
-                separator = join12;
+                separator = join13;
               }
             }
             if (spacer !== "" && separator.length > 1) {
@@ -11247,20 +11247,20 @@ ${originalIndentation}`;
               indentation += spacer;
               let res2 = `
 ${indentation}`;
-              const join13 = `,
+              const join14 = `,
 ${indentation}`;
               const maximumValuesToStringify = Math.min(value.length, maximumBreadth);
               let i = 0;
               for (; i < maximumValuesToStringify - 1; i++) {
                 const tmp2 = stringifyIndent(String(i), value[i], stack, spacer, indentation);
                 res2 += tmp2 !== void 0 ? tmp2 : "null";
-                res2 += join13;
+                res2 += join14;
               }
               const tmp = stringifyIndent(String(i), value[i], stack, spacer, indentation);
               res2 += tmp !== void 0 ? tmp : "null";
               if (value.length - 1 > maximumBreadth) {
                 const removedKeys = value.length - maximumBreadth - 1;
-                res2 += `${join13}"... ${getItemCount(removedKeys)} not stringified"`;
+                res2 += `${join14}"... ${getItemCount(removedKeys)} not stringified"`;
               }
               res2 += `
 ${originalIndentation}`;
@@ -11276,16 +11276,16 @@ ${originalIndentation}`;
               return '"[Object]"';
             }
             indentation += spacer;
-            const join12 = `,
+            const join13 = `,
 ${indentation}`;
             let res = "";
             let separator = "";
             let maximumPropertiesToStringify = Math.min(keyLength, maximumBreadth);
             if (isTypedArrayWithEntries(value)) {
-              res += stringifyTypedArray(value, join12, maximumBreadth);
+              res += stringifyTypedArray(value, join13, maximumBreadth);
               keys = keys.slice(value.length);
               maximumPropertiesToStringify -= value.length;
-              separator = join12;
+              separator = join13;
             }
             if (deterministic) {
               keys = sort(keys, comparator);
@@ -11296,13 +11296,13 @@ ${indentation}`;
               const tmp = stringifyIndent(key2, value[key2], stack, spacer, indentation);
               if (tmp !== void 0) {
                 res += `${separator}${strEscape(key2)}: ${tmp}`;
-                separator = join12;
+                separator = join13;
               }
             }
             if (keyLength > maximumBreadth) {
               const removedKeys = keyLength - maximumBreadth;
               res += `${separator}"...": "${getItemCount(removedKeys)} not stringified"`;
-              separator = join12;
+              separator = join13;
             }
             if (separator !== "") {
               res = `
@@ -37365,8 +37365,8 @@ var require_limits = __commonJS({
     var MAX_LINE_SIZE = MAX_LITERAL_SIZE;
     var MAX_RESPONSE_SIZE2 = 2 * MAX_LITERAL_SIZE;
     var normalizeLimit = (value, defaultValue) => (Number.isInteger(value) || value === Infinity) && value >= 0 ? value : defaultValue;
-    var createLiteralTooLargeError = (literalSize, maxSize, reason) => {
-      const err = new Error(`Literal size ${literalSize} exceeds ${reason || `maximum allowed size of ${maxSize} bytes`}`);
+    var createLiteralTooLargeError = (literalSize, maxSize, reason2) => {
+      const err = new Error(`Literal size ${literalSize} exceeds ${reason2 || `maximum allowed size of ${maxSize} bytes`}`);
       err.code = "LiteralTooLarge";
       err.literalSize = literalSize;
       err.maxSize = maxSize;
@@ -40577,13 +40577,13 @@ var require_ipv4 = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Address4 = void 0;
     var common = __importStar(require_common());
-    var constants = __importStar(require_constants3());
+    var constants2 = __importStar(require_constants3());
     var address_error_1 = require_address_error();
-    var isCorrect4 = common.isCorrect(constants.BITS);
+    var isCorrect4 = common.isCorrect(constants2.BITS);
     var Address4 = class _Address4 {
       constructor(address) {
         this.addressMinusSuffix = "";
-        this.groups = constants.GROUPS;
+        this.groups = constants2.GROUPS;
         this.parsedAddress = [];
         this.parsedSubnet = "";
         this.subnet = "/32";
@@ -40593,17 +40593,17 @@ var require_ipv4 = __commonJS({
         this.isInSubnet = common.isInSubnet;
         this.isHostInSubnet = common.isHostInSubnet;
         this.address = address;
-        const subnet = constants.RE_SUBNET_STRING.exec(address);
+        const subnet = constants2.RE_SUBNET_STRING.exec(address);
         if (subnet) {
           this.parsedSubnet = subnet[0].replace("/", "");
           this.subnetMask = parseInt(this.parsedSubnet, 10);
           this.subnet = `/${this.subnetMask}`;
-          if (this.subnetMask < 0 || this.subnetMask > constants.BITS) {
+          if (this.subnetMask < 0 || this.subnetMask > constants2.BITS) {
             throw new address_error_1.AddressError("Invalid subnet mask.");
           }
-          address = address.replace(constants.RE_SUBNET_STRING, "");
+          address = address.replace(constants2.RE_SUBNET_STRING, "");
         }
-        const longest = constants.GROUPS * 4 - 1;
+        const longest = constants2.GROUPS * 4 - 1;
         if (address.length > longest) {
           throw new address_error_1.AddressError(`IPv4 addresses are at most ${longest} characters.`);
         }
@@ -40636,7 +40636,7 @@ var require_ipv4 = __commonJS({
         if (groups.some((group) => /^0\d/.test(group))) {
           throw new address_error_1.AddressError("IPv4 addresses can't have leading zeroes.");
         }
-        if (!address.match(constants.RE_ADDRESS)) {
+        if (!address.match(constants2.RE_ADDRESS)) {
           throw new address_error_1.AddressError("Invalid IPv4 address.");
         }
         return groups;
@@ -40659,7 +40659,7 @@ var require_ipv4 = __commonJS({
        * address.subnetMask; // 24
        */
       static fromAddressAndMask(address, mask) {
-        const bits = common.prefixLengthFromMask(new _Address4(mask).bigInt(), constants.BITS);
+        const bits = common.prefixLengthFromMask(new _Address4(mask).bigInt(), constants2.BITS);
         return new _Address4(`${address}/${bits}`);
       }
       /**
@@ -40673,9 +40673,9 @@ var require_ipv4 = __commonJS({
        */
       static fromAddressAndWildcardMask(address, wildcardMask) {
         const wildcard = new _Address4(wildcardMask).bigInt();
-        const allOnes = (BigInt(1) << BigInt(constants.BITS)) - BigInt(1);
+        const allOnes = (BigInt(1) << BigInt(constants2.BITS)) - BigInt(1);
         const mask = wildcard ^ allOnes;
-        const bits = common.prefixLengthFromMask(mask, constants.BITS);
+        const bits = common.prefixLengthFromMask(mask, constants2.BITS);
         return new _Address4(`${address}/${bits}`);
       }
       /**
@@ -40693,7 +40693,7 @@ var require_ipv4 = __commonJS({
        */
       static fromWildcard(input2) {
         const groups = input2.split(".");
-        if (groups.length !== constants.GROUPS) {
+        if (groups.length !== constants2.GROUPS) {
           throw new address_error_1.AddressError("Wildcard pattern must have 4 octets");
         }
         let firstWildcard = -1;
@@ -40708,7 +40708,7 @@ var require_ipv4 = __commonJS({
         }
         const trailing = firstWildcard === -1 ? 0 : groups.length - firstWildcard;
         const replaced = groups.map((g) => g === "*" ? "0" : g);
-        const subnetBits = constants.BITS - trailing * 8;
+        const subnetBits = constants2.BITS - trailing * 8;
         return new _Address4(`${replaced.join(".")}/${subnetBits}`);
       }
       /**
@@ -40754,7 +40754,7 @@ var require_ipv4 = __commonJS({
        * address.correctForm(); // '192.0.2.42'
        */
       static fromArpa(arpaFormAddress) {
-        const longest = constants.GROUPS * 4 - 1 + "/32".length + ".in-addr.arpa.".length;
+        const longest = constants2.GROUPS * 4 - 1 + "/32".length + ".in-addr.arpa.".length;
         if (arpaFormAddress.length > longest) {
           throw new address_error_1.AddressError(`in-addr.arpa names are at most ${longest} characters.`);
         }
@@ -40785,7 +40785,7 @@ var require_ipv4 = __commonJS({
       toGroup6() {
         const output2 = [];
         let i;
-        for (i = 0; i < constants.GROUPS; i += 2) {
+        for (i = 0; i < constants2.GROUPS; i += 2) {
           output2.push(`${common.stringToPaddedHex(this.parsedAddress[i])}${common.stringToPaddedHex(this.parsedAddress[i + 1])}`);
         }
         return output2.join(":");
@@ -40802,7 +40802,7 @@ var require_ipv4 = __commonJS({
        * @returns {bigint}
        */
       _startAddress() {
-        return BigInt(`0b${this.mask() + "0".repeat(constants.BITS - this.subnetMask)}`);
+        return BigInt(`0b${this.mask() + "0".repeat(constants2.BITS - this.subnetMask)}`);
       }
       /**
        * The first address in the range given by this address' subnet.
@@ -40832,7 +40832,7 @@ var require_ipv4 = __commonJS({
        * new Address4('10.0.0.0/24').offset(1).correctForm(); // '10.0.0.1'
        */
       offset(n) {
-        return _Address4.fromBigInt(common.offsetBigInt(this.bigInt(), n, constants.BITS, "IPv4")).withSubnetMask(this.subnetMask);
+        return _Address4.fromBigInt(common.offsetBigInt(this.bigInt(), n, constants2.BITS, "IPv4")).withSubnetMask(this.subnetMask);
       }
       /**
        * Returns the network that follows this address's network: the address after
@@ -40843,7 +40843,7 @@ var require_ipv4 = __commonJS({
        * new Address4('10.0.0.0/24').nextNetwork().networkForm(); // '10.0.1.0/24'
        */
       nextNetwork() {
-        return _Address4.fromBigInt(common.offsetBigInt(this._endAddress(), 1, constants.BITS, "IPv4")).withSubnetMask(this.subnetMask);
+        return _Address4.fromBigInt(common.offsetBigInt(this._endAddress(), 1, constants2.BITS, "IPv4")).withSubnetMask(this.subnetMask);
       }
       withSubnetMask(subnetMask) {
         return new _Address4(`${this.correctForm()}/${subnetMask}`);
@@ -40853,7 +40853,7 @@ var require_ipv4 = __commonJS({
        * @returns {bigint}
        */
       _endAddress() {
-        return BigInt(`0b${this.mask() + "1".repeat(constants.BITS - this.subnetMask)}`);
+        return BigInt(`0b${this.mask() + "1".repeat(constants2.BITS - this.subnetMask)}`);
       }
       /**
        * The last address in the range given by this address' subnet
@@ -40878,7 +40878,7 @@ var require_ipv4 = __commonJS({
        * @returns {Address4}
        */
       subnetMaskAddress() {
-        return _Address4.fromBigInt(BigInt(`0b${"1".repeat(this.subnetMask)}${"0".repeat(constants.BITS - this.subnetMask)}`));
+        return _Address4.fromBigInt(BigInt(`0b${"1".repeat(this.subnetMask)}${"0".repeat(constants2.BITS - this.subnetMask)}`));
       }
       /**
        * The Cisco-style wildcard mask, e.g. `0.0.0.255` for a `/24`. This is
@@ -40887,7 +40887,7 @@ var require_ipv4 = __commonJS({
        * @returns {Address4}
        */
       wildcardMask() {
-        return _Address4.fromBigInt(BigInt(`0b${"0".repeat(this.subnetMask)}${"1".repeat(constants.BITS - this.subnetMask)}`));
+        return _Address4.fromBigInt(BigInt(`0b${"0".repeat(this.subnetMask)}${"1".repeat(constants2.BITS - this.subnetMask)}`));
       }
       /**
        * The network address in CIDR string form, e.g. `192.168.1.0/24` for
@@ -41068,7 +41068,7 @@ var require_ipv4 = __commonJS({
        */
       binaryZeroPad() {
         if (this._binaryZeroPad === void 0) {
-          this._binaryZeroPad = this.bigInt().toString(2).padStart(constants.BITS, "0");
+          this._binaryZeroPad = this.bigInt().toString(2).padStart(constants2.BITS, "0");
         }
         return this._binaryZeroPad;
       }
@@ -41083,7 +41083,7 @@ var require_ipv4 = __commonJS({
        */
       groupForV6() {
         const segments = this.parsedAddress;
-        return this.correctForm().replace(constants.RE_ADDRESS, `<span class="hover-group group-v4 group-6">${segments.slice(0, 2).join(".")}</span>.<span class="hover-group group-v4 group-7">${segments.slice(2, 4).join(".")}</span>`);
+        return this.correctForm().replace(constants2.RE_ADDRESS, `<span class="hover-group group-v4 group-6">${segments.slice(0, 2).join(".")}</span>.<span class="hover-group group-v4 group-7">${segments.slice(2, 4).join(".")}</span>`);
       }
     };
     exports.Address4 = Address4;
@@ -41105,7 +41105,7 @@ var require_ipv4 = __commonJS({
     ];
     var BENCHMARKING_V4 = new Address4("198.18.0.0/15");
     var RESERVED_V4 = new Address4("240.0.0.0/4");
-    var SPECIAL_PURPOSE_V4 = constants.SPECIAL_PURPOSE.map(([cidr, , reachable]) => ({
+    var SPECIAL_PURPOSE_V4 = constants2.SPECIAL_PURPOSE.map(([cidr, , reachable]) => ({
       subnet: new Address4(cidr),
       reachable
     }));
@@ -49274,17 +49274,17 @@ var require_imap_flow = __commonJS({
       const maxDelay = Math.max(0, Math.min(socketTimeout, MAX_TIMER_DELAY) - AUTO_IDLE_SOCKET_MARGIN);
       const configured = value !== void 0 && value !== null;
       let delay = typeof value === "number" || typeof value === "string" && value.trim() ? Number(value) : NaN;
-      let reason = null;
+      let reason2 = null;
       if (!Number.isFinite(delay) || delay < 0) {
-        reason = "not a non-negative finite number";
+        reason2 = "not a non-negative finite number";
         delay = AUTO_IDLE_DELAY;
       }
       if (delay > maxDelay) {
-        reason = reason || `above socketTimeout (${socketTimeout} ms)`;
+        reason2 = reason2 || `above socketTimeout (${socketTimeout} ms)`;
         delay = maxDelay;
       }
-      if (configured && reason) {
-        log.warn({ msg: "Adjusted unusable autoIdleDelay option", requested: value, autoIdleDelay: delay, reason, cid });
+      if (configured && reason2) {
+        log.warn({ msg: "Adjusted unusable autoIdleDelay option", requested: value, autoIdleDelay: delay, reason: reason2, cid });
       }
       return Math.floor(delay);
     };
@@ -50501,8 +50501,8 @@ var require_imap_flow = __commonJS({
         });
       }
       async serverBye(parsed) {
-        let reason = parsed && parsed.attributes && parsed.attributes.filter((val) => val.type === "TEXT").map((val) => val.value.trim()).join(" ");
-        this.byeReason = reason || "Server closed connection";
+        let reason2 = parsed && parsed.attributes && parsed.attributes.filter((val) => val.type === "TEXT").map((val) => val.value.trim()).join(" ");
+        this.byeReason = reason2 || "Server closed connection";
         this.untaggedHandlers.BYE = null;
         this.state = this.states.LOGOUT;
       }
@@ -66786,7 +66786,7 @@ function buildRawMime(mail) {
 function parseSmtpIdentities(env) {
   const raw = env[SMTP_ENV.identities]?.trim();
   if (!raw) return [];
-  const invalid = (reason) => new Error(`${SMTP_ENV.identities} is invalid: ${reason}. ${SETUP_HINT}`);
+  const invalid = (reason2) => new Error(`${SMTP_ENV.identities} is invalid: ${reason2}. ${SETUP_HINT}`);
   let parsed;
   try {
     parsed = JSON.parse(raw);
@@ -68267,15 +68267,6 @@ function writeDestructiveAudit(ctx, report) {
     subjectsLogged: auditSubjectsEnabled()
   });
 }
-function countDeltaWarning(d) {
-  if (d.status !== "over" || d.expected === null) return null;
-  const extra = (d.observed ?? 0) - d.expected;
-  const where = d.account ? `"${d.mailbox}" in account "${d.account}"` : `"${d.mailbox}"`;
-  return `\u26A0\uFE0F Effect mismatch in ${where}: ${d.observed} message(s) left the mailbox but only ${d.expected} were operated on (count ${d.before} \u2192 ${d.after}). ${extra} message(s) are unaccounted for. Anything else removing mail from this mailbox at the same moment \u2014 a Mail rule, a server-side filter, another client, an IMAP expunge \u2014 reads the same way, so rule that out first. If nothing else was touching it, this is the signature of https://github.com/sweetrb/apple-mail-mcp/issues/155 \u2014 please report it there, and set ${AUDIT_LOG_ENV}=/path/to/audit.ndjson to capture which messages disappeared.`;
-}
-function reconciliationWarnings(report) {
-  return report.countDeltas.map((d) => countDeltaWarning(d)).filter((w) => w !== null);
-}
 var AUDIT_LOG_ENV, AUDIT_SUBJECTS_ENV, AUDIT_SNAPSHOT_MAX_ENV, AUDIT_SNAPSHOT_CHUNK_ENV, DEFAULT_SNAPSHOT_MAX, DEFAULT_SNAPSHOT_CHUNK, SNAPSHOT_SLICE_ATTEMPTS;
 var init_auditLog = __esm({
   "src/services/auditLog.ts"() {
@@ -69124,7 +69115,7 @@ async function runOnClient(args, listMode, deps) {
         ({ message, path: path3 }) => structuredRow(message, cfg.accountLabel, path3)
       );
       const partial2 = failedMailboxes.length > 0 || omittedMessages.length > 0 || timedOutMailboxes.length > 0;
-      const stopped = timedOutMailboxes.length > 0 ? {
+      const stopped2 = timedOutMailboxes.length > 0 ? {
         timedOutMailboxes,
         stoppedBy: stoppedByDeadline(deps.signal) ? "deadline" : "cancelled"
       } : {};
@@ -69143,7 +69134,7 @@ Partial result. Could not search mailbox(es): ${failedMailboxes.map((path3) => `
           failedMailboxes,
           failedMailboxReasons,
           omittedMessages,
-          ...stopped
+          ...stopped2
         };
       }
       const text = `Found ${rows.length} message(s) via IMAP (server-side, account ${cfg.accountLabel}, ${scope}; ${totalText} ${verb}):
@@ -69158,7 +69149,7 @@ Note: these IMAP IDs (imap:\u2026) work with get-message and the message mutatio
         failedMailboxes,
         failedMailboxReasons,
         omittedMessages,
-        ...stopped
+        ...stopped2
       };
     },
     true
@@ -98240,7 +98231,7 @@ var Protocol = class {
           }
         };
       }
-      const cancel = (reason) => {
+      const cancel = (reason2) => {
         this._responseHandlers.delete(messageId);
         this._progressHandlers.delete(messageId);
         this._cleanupTimeout(messageId);
@@ -98249,10 +98240,10 @@ var Protocol = class {
           method: "notifications/cancelled",
           params: {
             requestId: messageId,
-            reason: String(reason)
+            reason: String(reason2)
           }
         }, { relatedRequestId, resumptionToken, onresumptiontoken }).catch((error64) => this._onerror(new Error(`Failed to send cancellation: ${error64}`)));
-        const error63 = reason instanceof McpError ? reason : new McpError(ErrorCode.RequestTimeout, String(reason));
+        const error63 = reason2 instanceof McpError ? reason2 : new McpError(ErrorCode.RequestTimeout, String(reason2));
         reject(error63);
       };
       this._responseHandlers.set(messageId, (response) => {
@@ -102569,21 +102560,21 @@ function bodyMatchQuery(text) {
 var fts5Checked = null;
 function fts5Unsupported(sqlite) {
   if (fts5Checked?.module === sqlite) return fts5Checked.reason;
-  let reason = null;
+  let reason2 = null;
   let db = null;
   try {
     db = new sqlite.DatabaseSync(":memory:");
     db.exec(`CREATE VIRTUAL TABLE t USING fts5(x, content = '', contentless_delete = 1)`);
   } catch (err) {
-    reason = `the bundled SQLite lacks FTS5 contentless_delete (needs SQLite 3.43+): ` + (err instanceof Error ? err.message : String(err));
+    reason2 = `the bundled SQLite lacks FTS5 contentless_delete (needs SQLite 3.43+): ` + (err instanceof Error ? err.message : String(err));
   } finally {
     try {
       db?.close();
     } catch {
     }
   }
-  fts5Checked = { module: sqlite, reason };
-  return reason;
+  fts5Checked = { module: sqlite, reason: reason2 };
+  return reason2;
 }
 var SQLITE_MAGIC = "SQLite format 3\0";
 function inspectIndexFile(path3) {
@@ -103659,11 +103650,11 @@ function runBuilder(port, init, deps) {
   }
   let seq = 0;
   let timer = null;
-  let stopped = false;
+  let stopped2 = false;
   const heartbeat = setInterval(() => port.postMessage({ type: "alive" }), HEARTBEAT_MS);
   heartbeat.unref?.();
   const halt = () => {
-    stopped = true;
+    stopped2 = true;
     clearInterval(heartbeat);
     if (timer) clearTimeout(timer);
     timer = null;
@@ -103701,7 +103692,7 @@ function runBuilder(port, init, deps) {
     port.postMessage({ type: "idle", seq });
   }
   port.on("message", (msg) => {
-    if (stopped) return;
+    if (stopped2) return;
     seq = msg.seq;
     try {
       if (msg.walk) w.startWalk();
@@ -103818,22 +103809,22 @@ function childProcessRunner(entry, opts = {}) {
       });
       child.unref();
       child.channel?.unref();
-      let stopped = false;
+      let stopped2 = false;
       let error63 = null;
       const exited = new Promise((resolve5) => child.once("exit", () => resolve5()));
       child.on("message", (msg) => {
-        if (!stopped) events.report(msg);
+        if (!stopped2) events.report(msg);
       });
       child.on("error", (err) => {
         error63 = err;
-        if (child.pid === void 0 && !stopped) {
-          stopped = true;
+        if (child.pid === void 0 && !stopped2) {
+          stopped2 = true;
           events.exit(errText4(err));
         }
       });
       child.on("exit", (code, signal) => {
-        if (stopped) return;
-        stopped = true;
+        if (stopped2) return;
+        stopped2 = true;
         events.exit(
           error63 !== null ? errText4(error63) : signal ? `killed by ${signal}` : `exit code ${code}`
         );
@@ -103847,10 +103838,10 @@ function childProcessRunner(entry, opts = {}) {
         post: (work) => send(work),
         stop: async () => {
           if (child.pid === void 0 || child.exitCode !== null || child.signalCode !== null) {
-            stopped = true;
+            stopped2 = true;
             return;
           }
-          stopped = true;
+          stopped2 = true;
           if (child.connected) child.disconnect();
           const kill = setTimeout(() => child.kill("SIGKILL"), STOP_GRACE_MS);
           kill.unref?.();
@@ -103864,11 +103855,11 @@ function childProcessRunner(entry, opts = {}) {
 var mainThreadRunner = {
   runsOn: "main thread",
   start(init, events) {
-    let stopped = false;
+    let stopped2 = false;
     let listener = null;
     const later = (fn) => {
       const t = setTimeout(() => {
-        if (!stopped) fn();
+        if (!stopped2) fn();
       }, 0);
       t.unref?.();
     };
@@ -103885,7 +103876,7 @@ var mainThreadRunner = {
     return {
       post: (work) => later(() => listener?.(work)),
       stop: async () => {
-        stopped = true;
+        stopped2 = true;
         loop.stop();
       }
     };
@@ -106009,21 +106000,21 @@ ${indent}end try${this.sanitizeFragment("_uacct", indent)}${this.sanitizeFragmen
    */
   searchViaEnvelopeIndex(account, filters) {
     if (!isEnvelopeIndexEnabled()) return null;
-    const fallback = (reason) => {
-      console.error(`[envelopeIndex] ${account}: falling back to AppleScript \u2014 ${reason}`);
+    const fallback = (reason2) => {
+      console.error(`[envelopeIndex] ${account}: falling back to AppleScript \u2014 ${reason2}`);
       return null;
     };
     if (filters.flagColorIndex !== void 0) return fallback("flagColor filter");
     const accountId = this.getAccountId(account);
     if (!accountId) return fallback("account id unavailable");
     const scope = `${account} / ${filters.mailbox || "*"}`;
-    const notSearched = (reason) => ({
+    const notSearched = (reason2) => ({
       messages: [],
       diagnostics: {
         partial: true,
         timedOutAccounts: [],
         skippedLargeMailboxes: [],
-        notSearchedMailboxes: [`${scope} (body search unavailable: ${reason})`]
+        notSearchedMailboxes: [`${scope} (body search unavailable: ${reason2})`]
       }
     });
     let body;
@@ -106760,21 +106751,21 @@ ${indent}end try${this.sanitizeFragment("_uacct", indent)}${this.sanitizeFragmen
     if (result.output.trim() && !result.output.startsWith(scopedPrefix)) {
       return { kind: "hit", output: result.output };
     }
-    const reason = result.output.startsWith(scopedPrefix) ? result.output.slice(scopedPrefix.length) : "nomessage";
-    if (reason === "ambiguous" || reason === "ambiguousaccount") {
-      this.lastMessageLookupError = reason === "ambiguousaccount" ? `Account "${loc.account}" is ambiguous \u2014 message ${Number(id)} was not looked up.` : `Mailbox "${loc.mailbox}" in "${loc.account}" is ambiguous \u2014 message ${Number(id)} was not looked up.`;
+    const reason2 = result.output.startsWith(scopedPrefix) ? result.output.slice(scopedPrefix.length) : "nomessage";
+    if (reason2 === "ambiguous" || reason2 === "ambiguousaccount") {
+      this.lastMessageLookupError = reason2 === "ambiguousaccount" ? `Account "${loc.account}" is ambiguous \u2014 message ${Number(id)} was not looked up.` : `Mailbox "${loc.mailbox}" in "${loc.account}" is ambiguous \u2014 message ${Number(id)} was not looked up.`;
       return { kind: "done" };
     }
     if (!loc.explicit) {
       this.forgetLocation(id);
       return { kind: "fallback" };
     }
-    if (reason === "noaccount") {
+    if (reason2 === "noaccount") {
       this.lastMessageLookupError = `Account "${loc.account}" not found \u2014 message ${Number(id)} was not looked up. Check the name with list-accounts.`;
-    } else if (reason === "nomailbox") {
+    } else if (reason2 === "nomailbox") {
       this.lastMessageLookupError = `Mailbox "${loc.mailbox}" not found in account "${loc.account}" \u2014 message ${Number(id)} was not looked up. Check the names with list-mailboxes, or omit account/mailbox to scan every mailbox.`;
-    } else if (reason.startsWith("error:")) {
-      this.lastMessageLookupError = `Could not read message ${Number(id)} from ${where}: ${reason.slice("error:".length)}`;
+    } else if (reason2.startsWith("error:")) {
+      this.lastMessageLookupError = `Could not read message ${Number(id)} from ${where}: ${reason2.slice("error:".length)}`;
     } else {
       this.lastMessageLookupError = `Message ${Number(id)} not found in ${where} \u2014 it may have been moved or deleted. Re-list or search to get its current id, or omit account/mailbox to scan every mailbox.`;
     }
@@ -111395,8 +111386,8 @@ async function fanOutImapMessages(args, kind, deps = {}, configs = resolveImapCo
       failedMailboxes.push(
         ...res.failedMailboxes.map((mailbox) => `${config2.accountLabel} / ${mailbox}`)
       );
-      for (const [mailbox, reason] of Object.entries(res.failedMailboxReasons)) {
-        failedMailboxReasons[`${config2.accountLabel} / ${mailbox}`] = reason;
+      for (const [mailbox, reason2] of Object.entries(res.failedMailboxReasons)) {
+        failedMailboxReasons[`${config2.accountLabel} / ${mailbox}`] = reason2;
       }
       timedOutMailboxes.push(
         ...(res.timedOutMailboxes ?? []).map((mailbox) => `${config2.accountLabel} / ${mailbox}`)
@@ -111516,8 +111507,8 @@ function keepReason(revision, smtp) {
   return void 0;
 }
 async function cleanUpDraft(draftId, revision, smtp, trash = imapTrashSavedDraft) {
-  const reason = keepReason(revision, smtp);
-  if (reason) return { draftDeleted: false, draftError: `The draft was kept: ${reason}.` };
+  const reason2 = keepReason(revision, smtp);
+  if (reason2) return { draftDeleted: false, draftError: `The draft was kept: ${reason2}.` };
   try {
     const removed = await trash(draftId, revision);
     const verdict = removed.verification;
@@ -112071,6 +112062,21 @@ function withJsonSchema2020_12(transport2) {
   return transport2;
 }
 
+// src/fork/changeGuard.ts
+init_auditLog();
+import {
+  closeSync as closeSync4,
+  constants,
+  fchmodSync,
+  lstatSync as lstatSync2,
+  mkdirSync as mkdirSync4,
+  openSync as openSync4,
+  renameSync as renameSync3,
+  writeSync
+} from "node:fs";
+import { homedir as homedir9 } from "node:os";
+import { dirname as dirname5, join as join12 } from "node:path";
+
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
@@ -112175,6 +112181,122 @@ function withSafetyAnnotations(name2, annotations) {
   return annotations;
 }
 
+// src/fork/changeGuard.ts
+var LOG_PATH = join12(homedir9(), "Library/Logs/apple-mail-connector/audit.ndjson");
+var STOP_PATH = join12(
+  homedir9(),
+  "Library/Application Support/apple-mail-connector/changes-stopped.json"
+);
+var MAX_LOG_BYTES = 10 * 1024 * 1024;
+var MOVE_TOOL = "batch-move-messages";
+function pinAuditSettings(env) {
+  env[AUDIT_LOG_ENV] = LOG_PATH;
+  delete env[AUDIT_SUBJECTS_ENV];
+  delete env[AUDIT_SNAPSHOT_MAX_ENV];
+  delete env[AUDIT_SNAPSHOT_CHUNK_ENV];
+}
+function statOrMissing(path3) {
+  try {
+    return lstatSync2(path3);
+  } catch (error63) {
+    if (error63.code === "ENOENT") return void 0;
+    throw error63;
+  }
+}
+function writePrivate(path3, text, flags) {
+  mkdirSync4(dirname5(path3), { recursive: true, mode: 448 });
+  const fd = openSync4(
+    path3,
+    flags | constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW,
+    384
+  );
+  try {
+    fchmodSync(fd, 384);
+    writeSync(fd, text);
+  } finally {
+    closeSync4(fd);
+  }
+}
+function appendLog(record2) {
+  if ((statOrMissing(LOG_PATH)?.size ?? 0) >= MAX_LOG_BYTES) {
+    if (statOrMissing(`${LOG_PATH}.1`)) renameSync3(`${LOG_PATH}.1`, `${LOG_PATH}.2`);
+    renameSync3(LOG_PATH, `${LOG_PATH}.1`);
+  }
+  const line = JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), ...record2 });
+  writePrivate(LOG_PATH, `${line}
+`, constants.O_APPEND);
+}
+var reason = (error63) => error63 instanceof Error ? error63.message : String(error63);
+var stopped = false;
+var HOW_TO_RESUME = `Reading still works. A person should check the log at ${LOG_PATH}. To allow changes again, they quit Claude, delete ${STOP_PATH}, and reopen Claude.`;
+function whyStopped() {
+  try {
+    if (!stopped && !statOrMissing(STOP_PATH)) return void 0;
+  } catch (error63) {
+    return `Nothing was changed: could not check whether changes are stopped (${reason(error63)}).`;
+  }
+  return `Nothing was changed. All changes are stopped because an earlier move took more messages out of a mailbox than requested. ${HOW_TO_RESUME}`;
+}
+function checkMoveReport(report) {
+  const warnings = [];
+  const over = report.countDeltas.filter((d) => d.status === "over");
+  if (over.length > 0) {
+    stopped = true;
+    let unsaved = "";
+    try {
+      const text = JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), countDeltas: over }, null, 2);
+      writePrivate(STOP_PATH, `${text}
+`, constants.O_TRUNC);
+    } catch (error63) {
+      unsaved = ` This stop could not be saved (${reason(error63)}), so restarting Claude would lift it. Don't restart until the log has been checked.`;
+    }
+    const counts = over.map(
+      (d) => `${d.observed} left "${d.mailbox}" in "${d.account}" but ${d.expected} were moved`
+    );
+    warnings.push(
+      `\u26A0\uFE0F ALL CHANGES ARE NOW STOPPED. More messages left a mailbox than requested: ${counts.join("; ")}. This can also happen when mail is moved or deleted somewhere else at the same moment, such as on a phone or by a mail rule. ${HOW_TO_RESUME}${unsaved}`
+    );
+  }
+  for (const c of report.collateral) {
+    if (c.snapshot === "ok") continue;
+    warnings.push(
+      `Note: the log cannot fully name which messages left "${c.mailbox}" in "${c.account}" (${c.snapshot}: ${c.skipReason ?? "no reason given"}). The message count was still checked.`
+    );
+  }
+  return warnings;
+}
+var lastChange = Promise.resolve();
+function guardChange(tool, run2) {
+  if (CLEANUP_READ_TOOLS.has(tool)) return run2;
+  return (...args) => {
+    const turn = lastChange.then(async () => {
+      const refusal = whyStopped();
+      if (refusal) return errorResponse(refusal);
+      return tool === MOVE_TOOL ? loggedMove(tool, args[0], () => run2(...args)) : run2(...args);
+    });
+    lastChange = turn.catch(() => void 0);
+    return turn;
+  };
+}
+async function loggedMove(tool, args, run2) {
+  try {
+    appendLog({ event: "move-requested", tool, args });
+  } catch (error63) {
+    return errorResponse(
+      `Nothing was moved: the log at ${LOG_PATH} could not be written (${reason(error63)}).`
+    );
+  }
+  const result = await run2();
+  const message = result.content.map((c) => c.text).join("\n");
+  try {
+    appendLog({ event: "move-finished", tool, failed: "isError" in result, message });
+  } catch (error63) {
+    const text = `\u26A0\uFE0F The result of this move could not be written to the log (${reason(error63)}).`;
+    return { ...result, content: [...result.content, { type: "text", text }] };
+  }
+  return result;
+}
+
 // src/index.ts
 init_auditLog();
 if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
@@ -112193,6 +112315,7 @@ if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
   });
 }
 loadFileConfig();
+pinAuditSettings(process.env);
 var BATCH_SOURCE_MAILBOX_SCHEMA = external_exports.string().regex(/\S/, "sourceMailbox is required").describe("Mailbox the ids were listed from (e.g. 'INBOX').");
 var BATCH_SOURCE_ACCOUNT_SCHEMA = external_exports.string().regex(/\S/, "sourceAccount is required").describe("Account the ids were listed from.");
 var FLAG_COLOR_INDEX = Object.fromEntries(
@@ -112383,7 +112506,8 @@ function registerTool(name2, config2, cb) {
       ...config2,
       annotations: withSafetyAnnotations(name2, annotationsFor(name2, config2.annotations))
     },
-    cb
+    guardChange(name2, cb)
+    // Fork: G5
   );
   if (!isToolAllowed(name2, toolMode)) tool.disable();
   return tool;
@@ -112410,7 +112534,8 @@ function collectForensics(tool, args) {
   writeDestructiveAudit({ tool, args, serverVersion: version3 }, report);
   return {
     ...report.countDeltas.length > 0 ? { countDelta: report.countDeltas } : {},
-    warnings: reconciliationWarnings(report)
+    warnings: checkMoveReport(report)
+    // Fork: G5
   };
 }
 registerTool(
@@ -115074,8 +115199,8 @@ process.on("uncaughtException", (err) => {
   if (err?.code === "EPIPE") process.exit(0);
   console.error("[uncaughtException]", err);
 });
-process.on("unhandledRejection", (reason) => {
-  console.error("[unhandledRejection]", reason);
+process.on("unhandledRejection", (reason2) => {
+  console.error("[unhandledRejection]", reason2);
 });
 var transport = withJsonSchema2020_12(new StdioServerTransport());
 await server.connect(transport);
