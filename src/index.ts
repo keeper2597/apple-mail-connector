@@ -169,6 +169,7 @@ import { isOrphaned } from "@/utils/orphan.js";
 import { withJsonSchema2020_12 } from "@/utils/jsonSchemaDialect.js";
 import { checkMoveReport, guardChange, pinAuditSettings } from "@/fork/changeGuard.js";
 import { assertConfigReadable, assertNoRefusedSettings } from "@/fork/policy.js";
+import { SERVER_INSTRUCTIONS, markUntrusted } from "@/fork/untrusted.js";
 import { isToolAllowed, resolveToolMode, withSafetyAnnotations } from "@/utils/toolMode.js";
 import { writeDestructiveAudit, type DestructiveOpReport } from "@/services/auditLog.js";
 import { BODY_INDEX_BUILDER_ARG, fileIdentity, runBuilderProcess } from "@/utils/bodyIndexBuild.js";
@@ -546,7 +547,8 @@ const server = new McpServer(
     description: "MCP server for managing Apple Mail - read, search, send, and organize emails",
   },
   // logging capability lets the IMAP IDLE watcher push new-mail notifications (B5).
-  { capabilities: { logging: {} } }
+  // Fork (G6): instructions.
+  { capabilities: { logging: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 
 function registerTool<
@@ -576,7 +578,7 @@ function registerTool<
       ...config,
       annotations: withSafetyAnnotations(name, annotationsFor(name, config.annotations)),
     },
-    guardChange(name, cb as never) as typeof cb // Fork: G5
+    markUntrusted(name, guardChange(name, cb as never)) as typeof cb // Fork: G5, G6
   );
   // A disabled tool is neither listed nor callable (see toolMode.ts).
   if (!isToolAllowed(name, toolMode)) tool.disable();
