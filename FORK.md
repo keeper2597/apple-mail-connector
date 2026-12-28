@@ -8,9 +8,9 @@ the review page (G9).
 **Status:** all the guardrails below are tested against a simulated Mail. Manual tests on real Mail,
 using test folders only, found that every move took exactly the messages requested. With 0.1.0,
 "delete" moved 55 messages without asking, so 0.1.1 added the pop-up (G8). On real Mail, Cancel
-stopped a move and Move allowed one. Not tried there with 0.1.1: letting the pop-up time out, and
-asking for a move with "Allow changes" off. The review page (G9, version 0.2.0) has only been tried on a
-simulated Mail.
+and an unanswered pop-up both stopped a move, and Move allowed one. The review page (G9, version
+0.2.0) deleted 9 messages and put 1 back, exactly as chosen. Not tried on real Mail: Cancel on the
+review page, and asking for a move with "Allow changes" off.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
