@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "apple-mail-connector",
   "display_name": "Apple Mail Tidy",
-  "version": "0.1.1",
-  "description": "Helps you tidy Apple Mail: find, read, move, flag and mark messages. It cannot send or delete mail.",
+  "version": "0.2.0",
+  "description": "Helps you tidy Apple Mail: find, read, move, flag and mark messages. Only you can delete, on a page it opens. It cannot send mail.",
   "author": { "name": "keeper2597", "url": "https://github.com/keeper2597/apple-mail-connector" },
   "license": "MIT",
   "repository": {
@@ -51,6 +51,7 @@
     { "name": "mark-as-read", "description": "Mark one message as read" },
     { "name": "mark-as-unread", "description": "Mark one message as unread" },
     { "name": "resolve-message-id", "description": "Look up a message's id in Mail" },
+    { "name": "review-to-delete", "description": "Open a page where you empty To Delete" },
     { "name": "search-messages", "description": "Search for messages" },
     { "name": "unflag-message", "description": "Remove the flag from one message" }
   ]

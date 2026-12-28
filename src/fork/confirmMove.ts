@@ -1,8 +1,8 @@
 /**
- * A Mac pop-up a person has to answer before each batch is moved. It comes from this
+ * A Mac pop-up a person has to answer before mail is moved or deleted. It comes from this
  * server, so neither the model nor the app's own approval settings can skip it.
  *
- * Fail closed: anything but a click on Move means no.
+ * Fail closed: anything but a click on the named button means no.
  *
  * @module fork/confirmMove
  */
@@ -11,11 +11,11 @@ import { execFile } from "node:child_process";
 /** Closes unanswered before the 60 seconds an MCP client waits by default. */
 const POPUP_SECONDS = 45;
 
-/** The text and timeout are arguments, never part of the script. Cancel is the default. */
+/** The text, timeout and button are arguments, never part of the script. Cancel is the default. */
 export const POPUP_SCRIPT = `on run argv
   try
     activate
-    set reply to display dialog (item 1 of argv) with title "Apple Mail Tidy" buttons {"Cancel", "Move"} default button "Cancel" cancel button "Cancel" with icon caution giving up after ((item 2 of argv) as integer)
+    set reply to display dialog (item 1 of argv) with title "Apple Mail Tidy" buttons {"Cancel", item 3 of argv} default button "Cancel" cancel button "Cancel" with icon caution giving up after ((item 2 of argv) as integer)
     if gave up of reply then return "gave up"
     return button returned of reply
   on error number -128
@@ -47,9 +47,15 @@ export function popupText({ ids, mailbox, sourceMailbox, sourceAccount }: MoveRe
   ].join("\n");
 }
 
-/** Ask. Returns undefined when the person clicked Move, otherwise why nothing may move. */
-export function whyNotApproved(
-  request: MoveRequest,
+/** Ask before a move. Returns undefined when the person clicked Move, otherwise why not. */
+export const whyNotApproved = (request: MoveRequest, signal?: AbortSignal) =>
+  askPerson(popupText(request), "Move", POPUP_SECONDS, signal);
+
+/** Ask. Returns undefined when the person clicked `button`, otherwise why nothing may change. */
+export function askPerson(
+  text: string,
+  button: string,
+  seconds: number,
   signal?: AbortSignal
 ): Promise<string | undefined> {
   const stoppedWaiting = "Claude stopped waiting for an answer";
@@ -57,15 +63,15 @@ export function whyNotApproved(
   return new Promise((resolve) => {
     execFile(
       "osascript",
-      ["-e", POPUP_SCRIPT, popupText(request), String(POPUP_SECONDS)],
-      { signal, timeout: (POPUP_SECONDS + 5) * 1000, killSignal: "SIGKILL" },
+      ["-e", POPUP_SCRIPT, text, String(seconds), button],
+      { signal, timeout: (seconds + 5) * 1000, killSignal: "SIGKILL" },
       (error, stdout) => {
         const answer = stdout.trim();
         if (signal?.aborted) resolve(stoppedWaiting);
-        else if (!error && answer === "Move") resolve(undefined);
+        else if (!error && answer === button) resolve(undefined);
         else if (!error && answer === "cancelled") resolve("the person clicked Cancel");
         else if (!error && answer === "gave up") {
-          resolve(`nobody answered the pop-up on the Mac within ${POPUP_SECONDS} seconds`);
+          resolve(`nobody answered the pop-up on the Mac within ${seconds} seconds`);
         } else resolve("the pop-up that asks the person could not be shown");
       }
     );

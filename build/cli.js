@@ -63471,6 +63471,7 @@ var CLEANUP_READ_TOOLS = /* @__PURE__ */ new Set([
 ]);
 var CLEANUP_TOOLS = /* @__PURE__ */ new Set([
   ...CLEANUP_READ_TOOLS,
+  "review-to-delete",
   "batch-move-messages",
   "mark-as-read",
   "mark-as-unread",

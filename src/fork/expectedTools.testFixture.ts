@@ -24,6 +24,7 @@ export const CLEANUP = [
   "flag-message",
   "mark-as-read",
   "mark-as-unread",
+  "review-to-delete",
   "unflag-message",
   ...CLEANUP_READS,
 ].sort();

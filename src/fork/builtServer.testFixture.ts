@@ -17,8 +17,8 @@ export type MailAnswers = [scriptContains: string, output: string][];
  */
 const FAKE_OSASCRIPT = `#!${process.execPath}
 const { appendFileSync, readFileSync } = require("node:fs");
-const script = process.argv[3] ?? "";
-appendFileSync(__dirname + "/scripts.log", process.argv.slice(3).join("\\n") + "\\n");
+const script = process.argv.slice(3).join("\\n");
+appendFileSync(__dirname + "/scripts.log", script + "\\n");
 const hit = JSON.parse(readFileSync(__dirname + "/answers.json", "utf8")).find(([t]) => script.includes(t));
 if (!hit) { console.error("execution error: fake Mail has no answer (-1)"); process.exit(1); }
 if (hit[1] === "hang") setTimeout(() => {}, 60_000);
@@ -35,6 +35,10 @@ export function serverEnv(
   const config = join(home, "config.json");
   if (configText !== undefined) writeFileSync(config, configText);
   writeFileSync(join(home, "osascript"), FAKE_OSASCRIPT, { mode: 0o755 });
+  // Stands in for `open`: records the address instead of starting a browser.
+  writeFileSync(join(home, "open"), `#!/bin/sh\nprintf '%s' "$1" > "$HOME/opened.txt"\n`, {
+    mode: 0o755,
+  });
   writeFileSync(join(home, "answers.json"), JSON.stringify(answers));
   return {
     PATH: `${home}:${process.env.PATH ?? ""}`,
