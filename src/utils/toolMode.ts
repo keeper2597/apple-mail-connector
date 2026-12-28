@@ -6,22 +6,26 @@
  * `batch-delete-messages`. The mode removes those tools from the server, so a
  * caller cannot reach them at all.
  *
- * - `full` (default): every tool, as upstream.
+ * This fork runs only `cleanup` (default) and `read_only`: parseToolMode() refuses
+ * the other two. They stay defined so upstream merges and tests still apply.
+ *
+ * - `full`: every tool, as upstream.
  * - `no_send`: everything except the tools that send mail or can make Mail send
  *   on its own (enabling a forward/redirect/auto-reply rule).
  * - `read_only`: only the tools in READ_ONLY_TOOLS. It is an allow-list, so a
  *   tool added upstream stays out until someone classifies it.
  *
+ * - `cleanup` (this fork): only the tools in CLEANUP_TOOLS, also an allow-list.
+ *
  * Every tool is classified in exactly one of the three sets below;
  * toolMode.test.ts fails when src/index.ts registers a tool that is not.
  */
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
+import { DEFAULT_MODE, assertModeAllowed } from "@/fork/policy.js";
 
 export const TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
 
-export type ToolMode = "full" | "no_send" | "read_only";
-
-const TOOL_MODES: readonly ToolMode[] = ["full", "no_send", "read_only"];
+export type ToolMode = "full" | "no_send" | "read_only" | "cleanup";
 
 /** Tools that put a message on the wire, or let Mail do it unattended. */
 export const SENDING_TOOLS = new Set([
@@ -92,6 +96,40 @@ export const WRITING_TOOLS = new Set([
   "use-template",
 ]);
 
+/** Fork: the reads `cleanup` offers. Narrower than READ_ONLY_TOOLS on purpose. */
+export const CLEANUP_READ_TOOLS = new Set([
+  "search-messages",
+  "list-messages",
+  "get-message",
+  "get-message-headers",
+  "get-thread",
+  "resolve-message-id",
+  "list-attachments",
+  "list-mailboxes",
+  "list-accounts",
+  "get-unread-count",
+  "get-mail-stats",
+  "health-check",
+  "doctor",
+]);
+
+/**
+ * Fork: everything `cleanup` offers. `move-message` is left out because it takes
+ * no source mailbox, so it cannot be pinned to one; use `batch-move-messages`.
+ */
+export const CLEANUP_TOOLS = new Set([
+  ...CLEANUP_READ_TOOLS,
+  "batch-move-messages",
+  "mark-as-read",
+  "mark-as-unread",
+  "flag-message",
+  "unflag-message",
+  "batch-mark-as-read",
+  "batch-mark-as-unread",
+  "batch-flag-messages",
+  "batch-unflag-messages",
+]);
+
 /** Tools whose effect cannot be taken back from inside Mail. */
 const DESTRUCTIVE_TOOLS = new Set([
   ...SENDING_TOOLS,
@@ -106,11 +144,11 @@ const DESTRUCTIVE_TOOLS = new Set([
   "set-account-settings",
 ]);
 
-/** Parse the mode; an unknown value is a configuration error, never a silent `full`. */
+/** Parse the mode; an unknown value is a configuration error, never a silent default. */
 export function parseToolMode(raw: string | undefined): ToolMode {
-  const value = (raw ?? "").trim().toLowerCase() || "full";
-  if ((TOOL_MODES as readonly string[]).includes(value)) return value as ToolMode;
-  throw new Error(`${TOOL_MODE_ENV} must be one of ${TOOL_MODES.join(", ")}; got "${raw}".`);
+  const value = (raw ?? "").trim().toLowerCase() || DEFAULT_MODE;
+  assertModeAllowed(value);
+  return value;
 }
 
 /**
@@ -118,7 +156,7 @@ export function parseToolMode(raw: string | undefined): ToolMode {
  * or undefined when there is none. loadFileConfig tolerates a corrupt file and
  * skips non-string values; if that left the mode unset although the file names
  * it, the user asked for a mode the server could not read — stop rather than
- * run as `full`. `unreadable` is why the file could not be read at all (a
+ * run in the default mode. `unreadable` is why the file could not be read at all (a
  * missing file is not that): the mode it may set is then unknown, so the same
  * applies.
  */
@@ -131,13 +169,13 @@ export function resolveToolMode(
   if ((raw === undefined || raw === "") && unreadable !== undefined) {
     throw new Error(
       `The config file could not be read (${unreadable}), so ${TOOL_MODE_ENV} may be set in it ` +
-        `and not applied. Fix the file's permissions; the server will not fall back to "full".`
+        `and not applied. Fix the file's permissions; the server will not fall back to a default.`
     );
   }
   if ((raw === undefined || raw === "") && configText?.includes(TOOL_MODE_ENV)) {
     throw new Error(
       `The config file mentions ${TOOL_MODE_ENV} but it was not applied (invalid JSON, a nested ` +
-        `block, or a non-string value). Fix the file; the server will not fall back to "full".`
+        `block, or a non-string value). Fix the file; the server will not fall back to a default.`
     );
   }
   return parseToolMode(raw);
@@ -146,7 +184,9 @@ export function resolveToolMode(
 /** True when `name` may be offered under `mode`. */
 export function isToolAllowed(name: string, mode: ToolMode): boolean {
   if (mode === "full") return true;
-  if (mode === "read_only") return READ_ONLY_TOOLS.has(name);
+  if (mode === "cleanup") return CLEANUP_TOOLS.has(name);
+  // Fork: read_only never offers a read that cleanup leaves out.
+  if (mode === "read_only") return CLEANUP_READ_TOOLS.has(name);
   return !SENDING_TOOLS.has(name);
 }
 

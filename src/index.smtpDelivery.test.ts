@@ -21,7 +21,8 @@ vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
     registerTool(name: string, config: { outputSchema?: ZodObject }, handler: never) {
       h.handlers.set(name, handler);
       if (config.outputSchema) h.schemas.set(name, config.outputSchema);
-      return { ...config };
+      // Fork: tools outside the locked mode are disabled as they register.
+      return { ...config, disable: () => undefined };
     }
     async connect() {}
   },
@@ -37,8 +38,8 @@ vi.mock("@/services/smtpMailer.js", async (original) => ({
 }));
 
 beforeAll(async () => {
-  vi.stubEnv("APPLE_MAIL_MCP_IMAP_IDLE", "false");
-  vi.stubEnv("APPLE_MAIL_MCP_BODY_INDEX", "false");
+  vi.stubEnv("APPLE_MAIL_MCP_IMAP_IDLE", "");
+  vi.stubEnv("APPLE_MAIL_MCP_BODY_INDEX", "");
   vi.useFakeTimers();
   const processOn = vi.spyOn(process, "on").mockReturnValue(process);
   const stdinOn = vi.spyOn(process.stdin, "on").mockReturnValue(process.stdin);

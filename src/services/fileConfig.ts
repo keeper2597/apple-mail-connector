@@ -18,6 +18,7 @@
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
+import { isConfigFileKeyAllowed } from "@/fork/policy.js";
 
 export function fileConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.APPLE_MAIL_MCP_CONFIG_FILE;
@@ -26,7 +27,8 @@ export function fileConfigPath(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * Merge a JSON config file's string values into `env` for keys not already set.
+ * Merge a JSON config file's allow-listed string values into `env` for keys not
+ * already set.
  * Returns the list of keys actually applied. Tolerates a missing/corrupt file.
  */
 export function loadFileConfig(
@@ -40,6 +42,11 @@ export function loadFileConfig(
     if (!parsed || typeof parsed !== "object") return applied;
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
       if (typeof v !== "string") continue;
+      // Fork: a config file must not reach PATH, NODE_OPTIONS and the like.
+      if (!isConfigFileKeyAllowed(k)) {
+        console.error(`Ignoring unsupported key in the config file: ${k}`);
+        continue;
+      }
       if (env[k] === undefined || env[k] === "") {
         env[k] = v;
         applied.push(k);

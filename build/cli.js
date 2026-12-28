@@ -63433,9 +63433,18 @@ import { readFileSync as readFileSync2, realpathSync as realpathSync2 } from "fs
 import { fileURLToPath } from "url";
 import { parseArgs } from "util";
 
+// src/fork/policy.ts
+var ALLOWED_MODES = ["cleanup", "read_only"];
+var DEFAULT_MODE = "cleanup";
+function assertModeAllowed(mode) {
+  if (ALLOWED_MODES.includes(mode)) return;
+  throw new Error(
+    `This build is locked to the modes ${ALLOWED_MODES.join(" and ")}; "${mode}" is not available and no setting can enable it.`
+  );
+}
+
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
-var TOOL_MODES = ["full", "no_send", "read_only"];
 var SENDING_TOOLS = /* @__PURE__ */ new Set([
   "send-saved-draft",
   "send-email",
@@ -63445,28 +63454,32 @@ var SENDING_TOOLS = /* @__PURE__ */ new Set([
   // A disabled rule can forward, redirect or auto-reply once enabled.
   "enable-rule"
 ]);
-var READ_ONLY_TOOLS = /* @__PURE__ */ new Set([
+var CLEANUP_READ_TOOLS = /* @__PURE__ */ new Set([
   "search-messages",
+  "list-messages",
   "get-message",
   "get-message-headers",
   "get-thread",
-  "list-messages",
   "resolve-message-id",
   "list-attachments",
-  "fetch-attachment",
   "list-mailboxes",
-  "get-unread-count",
-  "list-smart-mailboxes",
   "list-accounts",
-  "get-account-settings",
-  "list-rules",
-  "search-contacts",
-  "list-templates",
-  "get-template",
-  "health-check",
-  "doctor",
+  "get-unread-count",
   "get-mail-stats",
-  "get-sync-status"
+  "health-check",
+  "doctor"
+]);
+var CLEANUP_TOOLS = /* @__PURE__ */ new Set([
+  ...CLEANUP_READ_TOOLS,
+  "batch-move-messages",
+  "mark-as-read",
+  "mark-as-unread",
+  "flag-message",
+  "unflag-message",
+  "batch-mark-as-read",
+  "batch-mark-as-unread",
+  "batch-flag-messages",
+  "batch-unflag-messages"
 ]);
 var DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set([
   ...SENDING_TOOLS,
@@ -63481,13 +63494,14 @@ var DESTRUCTIVE_TOOLS = /* @__PURE__ */ new Set([
   "set-account-settings"
 ]);
 function parseToolMode(raw) {
-  const value = (raw ?? "").trim().toLowerCase() || "full";
-  if (TOOL_MODES.includes(value)) return value;
-  throw new Error(`${TOOL_MODE_ENV} must be one of ${TOOL_MODES.join(", ")}; got "${raw}".`);
+  const value = (raw ?? "").trim().toLowerCase() || DEFAULT_MODE;
+  assertModeAllowed(value);
+  return value;
 }
 function isToolAllowed(name2, mode) {
   if (mode === "full") return true;
-  if (mode === "read_only") return READ_ONLY_TOOLS.has(name2);
+  if (mode === "cleanup") return CLEANUP_TOOLS.has(name2);
+  if (mode === "read_only") return CLEANUP_READ_TOOLS.has(name2);
   return !SENDING_TOOLS.has(name2);
 }
 

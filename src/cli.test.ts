@@ -5,6 +5,16 @@
  * captured stdout/stderr) so nothing touches the network, Keychain, or disk.
  */
 import { describe, it, expect, vi } from "vitest";
+// Fork: the real gate refuses every mode that can send (src/fork/lock.test.ts), so
+// open it here, in this test only, to keep upstream's delivery tests running.
+vi.mock("@/utils/toolMode.js", async (original) => {
+  const real = await original<typeof import("@/utils/toolMode.js")>();
+  return {
+    ...real,
+    parseToolMode: (raw: string | undefined) =>
+      raw === undefined || raw === "full" ? "full" : real.parseToolMode(raw),
+  };
+});
 import { runCli, EX_USAGE, EX_NOINPUT, EX_CONFIG, type CliDeps } from "./cli.js";
 import type { SmtpConfig } from "./smtpMailer.js";
 import nodemailer from "nodemailer";
@@ -178,7 +188,7 @@ describe("runCli", () => {
       const { deps, send, err } = makeDeps({ env: { APPLE_MAIL_MCP_MODE: mode } });
       expect(await runCli(REQUIRED, deps)).toBe(EX_CONFIG);
       expect(send).not.toHaveBeenCalled();
-      expect(err.join("\n")).toMatch(/does not allow sending/);
+      expect(err.join("\n")).toMatch(/does not allow sending|locked to the modes/);
     }
     const { deps, send } = makeDeps({ env: { APPLE_MAIL_MCP_MODE: "full" } });
     expect(await runCli(REQUIRED, deps)).toBe(0);

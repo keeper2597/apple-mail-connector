@@ -23,8 +23,8 @@ describe("MESSAGE_ID_SCHEMA", () => {
     expect(MESSAGE_ID_SCHEMA.parse("999999999")).toBe("999999999");
   });
 
-  it("accepts injection-safe IMAP ids", () => {
-    expect(MESSAGE_ID_SCHEMA.parse("imap:YWJjXzEyMw")).toBe("imap:YWJjXzEyMw");
+  it("rejects IMAP ids", () => {
+    expect(() => MESSAGE_ID_SCHEMA.parse("imap:YWJjXzEyMw")).toThrow("not supported");
   });
 
   it("rejects non-numeric IDs", () => {
@@ -50,22 +50,22 @@ describe("BATCH_IDS_SCHEMA", () => {
     expect(result).toEqual(["1", "2", "3"]);
   });
 
-  it("accepts a batch of IMAP ids", () => {
-    expect(BATCH_IDS_SCHEMA.parse(["imap:YWJj", "imap:ZGVm"])).toEqual(["imap:YWJj", "imap:ZGVm"]);
+  it("rejects a batch holding any IMAP id", () => {
+    expect(() => BATCH_IDS_SCHEMA.parse(["1", "imap:ZGVm"])).toThrow("not supported");
   });
 
   it("rejects empty array", () => {
     expect(() => BATCH_IDS_SCHEMA.parse([])).toThrow("At least one message ID");
   });
 
-  it("rejects more than 100 IDs", () => {
-    const ids = Array.from({ length: 101 }, (_, i) => String(i));
-    expect(() => BATCH_IDS_SCHEMA.parse(ids)).toThrow("Cannot process more than 100");
+  it("rejects more than 25 IDs", () => {
+    const ids = Array.from({ length: 26 }, (_, i) => String(i));
+    expect(() => BATCH_IDS_SCHEMA.parse(ids)).toThrow("Cannot process more than 25");
   });
 
-  it("accepts exactly 100 IDs", () => {
-    const ids = Array.from({ length: 100 }, (_, i) => String(i));
-    expect(BATCH_IDS_SCHEMA.parse(ids)).toHaveLength(100);
+  it("accepts exactly 25 IDs", () => {
+    const ids = Array.from({ length: 25 }, (_, i) => String(i));
+    expect(BATCH_IDS_SCHEMA.parse(ids)).toHaveLength(25);
   });
 
   it("rejects batch containing non-numeric IDs", () => {

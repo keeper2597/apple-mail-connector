@@ -16,34 +16,45 @@ describe("loadFileConfig (2.1.1)", () => {
   it("applies file values for keys not already in env", () => {
     writeFileSync(
       file,
-      JSON.stringify({ APPLE_MAIL_MCP_IMAP_USER: "me@x.com", APPLE_MAIL_MCP_IMAP_IDLE: "1" })
+      JSON.stringify({
+        APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "me@x.com",
+        APPLE_MAIL_MCP_MODE: "read_only",
+      })
     );
     const env: NodeJS.ProcessEnv = {};
     const applied = loadFileConfig(env, file);
-    expect(env.APPLE_MAIL_MCP_IMAP_USER).toBe("me@x.com");
-    expect(env.APPLE_MAIL_MCP_IMAP_IDLE).toBe("1");
-    expect(applied.sort()).toEqual(["APPLE_MAIL_MCP_IMAP_IDLE", "APPLE_MAIL_MCP_IMAP_USER"]);
+    expect(env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT).toBe("me@x.com");
+    expect(env.APPLE_MAIL_MCP_MODE).toBe("read_only");
+    expect(applied.sort()).toEqual(["APPLE_MAIL_MCP_DEFAULT_ACCOUNT", "APPLE_MAIL_MCP_MODE"]);
   });
 
   it("never overrides a value already set in the environment", () => {
-    writeFileSync(file, JSON.stringify({ APPLE_MAIL_MCP_IMAP_USER: "file@x.com" }));
-    const env: NodeJS.ProcessEnv = { APPLE_MAIL_MCP_IMAP_USER: "env@x.com" };
+    writeFileSync(file, JSON.stringify({ APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "file@x.com" }));
+    const env: NodeJS.ProcessEnv = { APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "env@x.com" };
     loadFileConfig(env, file);
-    expect(env.APPLE_MAIL_MCP_IMAP_USER).toBe("env@x.com");
+    expect(env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT).toBe("env@x.com");
   });
 
   it("treats empty-string env as unset and fills it", () => {
-    writeFileSync(file, JSON.stringify({ APPLE_MAIL_MCP_IMAP_HOST: "imap.gmail.com" }));
-    const env: NodeJS.ProcessEnv = { APPLE_MAIL_MCP_IMAP_HOST: "" };
+    writeFileSync(file, JSON.stringify({ APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "Home" }));
+    const env: NodeJS.ProcessEnv = { APPLE_MAIL_MCP_DEFAULT_ACCOUNT: "" };
     loadFileConfig(env, file);
-    expect(env.APPLE_MAIL_MCP_IMAP_HOST).toBe("imap.gmail.com");
+    expect(env.APPLE_MAIL_MCP_DEFAULT_ACCOUNT).toBe("Home");
   });
 
   it("ignores non-string values", () => {
-    writeFileSync(file, JSON.stringify({ A: "ok", B: 5, C: true, D: { x: 1 } }));
+    writeFileSync(
+      file,
+      JSON.stringify({
+        APPLE_MAIL_MCP_MODE: "read_only",
+        APPLE_MAIL_MCP_DEFAULT_ACCOUNT: 5,
+        APPLE_MAIL_MCP_MAX_BUFFER: true,
+        APPLE_MAIL_MCP_STATS_BUDGET_MS: { x: 1 },
+      })
+    );
     const env: NodeJS.ProcessEnv = {};
     const applied = loadFileConfig(env, file);
-    expect(applied).toEqual(["A"]);
+    expect(applied).toEqual(["APPLE_MAIL_MCP_MODE"]);
   });
 
   it("tolerates a missing file and a corrupt file", () => {

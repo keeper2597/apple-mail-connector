@@ -20,6 +20,10 @@ vi.mock("@/utils/applescript.js", async (importOriginal) => {
     ...actual,
     executeAppleScript: (script: string) => {
       h.calls.push(script);
+      // Fork (G4): a move checks its destination against the account's mailbox list.
+      if (script.includes("set mbNames to {}")) {
+        return { success: true, output: "INBOX, Archive", error: undefined as string | undefined };
+      }
       // The enabled-probe is the only script that reads `enabled of account`.
       if (script.includes("enabled of account")) {
         return { success: true, output: h.accountEnabled, error: undefined as string | undefined };
@@ -58,7 +62,7 @@ describe("#156 item 3 — batch operations refuse a disabled source account", ()
 
   it("refuses a scoped move to a disabled account the same way", () => {
     h.accountEnabled = "false";
-    const results = mgr.batchMoveMessages(["101"], "Archive", undefined, {
+    const results = mgr.batchMoveMessages(["101"], "Archive", "Disabled Acct", {
       account: "Disabled Acct",
       mailbox: "INBOX",
     });

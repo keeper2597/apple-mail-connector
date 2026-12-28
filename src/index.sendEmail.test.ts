@@ -13,7 +13,8 @@ vi.mock("@modelcontextprotocol/sdk/server/mcp.js", () => ({
   McpServer: class {
     registerTool(name: string, config: Record<string, unknown>, handler: never) {
       mocks.handlers.set(name, handler);
-      return { ...config };
+      // Fork: tools outside the locked mode are disabled as they register.
+      return { ...config, disable: () => undefined };
     }
     async connect() {}
   },
@@ -35,7 +36,7 @@ vi.mock("@/services/smtpMailer.js", async (importOriginal) => ({
 }));
 
 beforeAll(async () => {
-  vi.stubEnv("APPLE_MAIL_MCP_IMAP_IDLE", "false");
+  vi.stubEnv("APPLE_MAIL_MCP_IMAP_IDLE", "");
   vi.useFakeTimers();
   const processOn = vi.spyOn(process, "on").mockReturnValue(process);
   const stdinOn = vi.spyOn(process.stdin, "on").mockReturnValue(process.stdin);

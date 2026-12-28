@@ -1,5 +1,8 @@
 # Apple Mail MCP Server
 
+> **This is a locked-down fork.** It can't send, delete or change settings, and it ignores much of what
+> this README describes, including IMAP, SMTP and the root `.mcp.json`. See [FORK.md](FORK.md).
+
 A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that enables AI assistants like Claude to read, send, search, and manage emails in Apple Mail on macOS.
 
 [![npm version](https://img.shields.io/npm/v/apple-mail-mcp)](https://www.npmjs.com/package/apple-mail-mcp)

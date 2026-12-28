@@ -30,10 +30,12 @@ describe("APPLE_MAIL_MCP_MODE tool gate", () => {
     }
   });
 
-  it("defaults to full and rejects unknown modes instead of opening up", () => {
-    expect(parseToolMode(undefined)).toBe("full");
-    expect(parseToolMode(" NO_SEND ")).toBe("no_send");
-    expect(() => parseToolMode("readonly")).toThrow(/must be one of/);
+  it("defaults to cleanup and rejects every other mode instead of opening up", () => {
+    expect(parseToolMode(undefined)).toBe("cleanup");
+    expect(parseToolMode(" READ_ONLY ")).toBe("read_only");
+    for (const mode of ["full", " NO_SEND ", "readonly"]) {
+      expect(() => parseToolMode(mode)).toThrow(/locked to the modes/);
+    }
   });
 
   it("stops when the config file names the mode but it was not applied", () => {
@@ -46,8 +48,8 @@ describe("APPLE_MAIL_MCP_MODE tool gate", () => {
     expect(
       resolveToolMode({ APPLE_MAIL_MCP_MODE: "read_only" }, '{"APPLE_MAIL_MCP_MODE": "read_only"}')
     ).toBe("read_only");
-    expect(resolveToolMode({}, '{"APPLE_MAIL_MCP_IMAP_HOST": "x"}')).toBe("full");
-    expect(resolveToolMode({}, undefined)).toBe("full");
+    expect(resolveToolMode({}, '{"APPLE_MAIL_MCP_IMAP_HOST": "x"}')).toBe("cleanup");
+    expect(resolveToolMode({}, undefined)).toBe("cleanup");
   });
 
   it("stops when the config file exists but cannot be read, unless the mode is already set", () => {
@@ -55,7 +57,7 @@ describe("APPLE_MAIL_MCP_MODE tool gate", () => {
     expect(resolveToolMode({ APPLE_MAIL_MCP_MODE: "read_only" }, undefined, "EACCES")).toBe(
       "read_only"
     );
-    expect(resolveToolMode({}, undefined, undefined)).toBe("full");
+    expect(resolveToolMode({}, undefined, undefined)).toBe("cleanup");
   });
 
   it("no_send drops every sending tool, rule enabling included, and keeps drafts and organizing", () => {
@@ -67,7 +69,8 @@ describe("APPLE_MAIL_MCP_MODE tool gate", () => {
 
   it("read_only is an allow-list: writers and unknown tools are out", () => {
     expect(isToolAllowed("search-messages", "read_only")).toBe(true);
-    expect(isToolAllowed("fetch-attachment", "read_only")).toBe(true);
+    // Fork: narrowed to the reads cleanup offers.
+    expect(isToolAllowed("fetch-attachment", "read_only")).toBe(false);
     for (const name of [
       "send-email",
       "create-draft",

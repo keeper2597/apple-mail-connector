@@ -167,12 +167,11 @@ import { ImapIdleWatcher } from "@/services/imapIdle.js";
 import { fileConfigPath, loadFileConfig } from "@/services/fileConfig.js";
 import { isOrphaned } from "@/utils/orphan.js";
 import { withJsonSchema2020_12 } from "@/utils/jsonSchemaDialect.js";
+import { checkMoveReport, guardChange, pinAuditSettings } from "@/fork/changeGuard.js";
+import { assertConfigReadable, assertNoRefusedSettings } from "@/fork/policy.js";
+import { SERVER_INSTRUCTIONS, markUntrusted } from "@/fork/untrusted.js";
 import { isToolAllowed, resolveToolMode, withSafetyAnnotations } from "@/utils/toolMode.js";
-import {
-  writeDestructiveAudit,
-  reconciliationWarnings,
-  type DestructiveOpReport,
-} from "@/services/auditLog.js";
+import { writeDestructiveAudit, type DestructiveOpReport } from "@/services/auditLog.js";
 import { BODY_INDEX_BUILDER_ARG, fileIdentity, runBuilderProcess } from "@/utils/bodyIndexBuild.js";
 import { realClock } from "@/utils/bodyIndex.js";
 import { loadSqlite } from "@/utils/envelopeIndex.js";
@@ -199,6 +198,7 @@ if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
 // Load file-based config FIRST (2.1.1) — before anything reads APPLE_MAIL_MCP_*.
 // Lets users configure the server when the host app strips the MCP env block.
 loadFileConfig();
+pinAuditSettings(process.env); // Fork: G5
 
 // =============================================================================
 // Shared Validation Schemas
@@ -206,22 +206,18 @@ loadFileConfig();
 
 /** Source scope for a batch of NUMERIC ids: the account+mailbox they were listed
  *  from. A numeric Mail.app id can match in several mailboxes at once (Gmail
- *  label aliasing puts one message in INBOX, All Mail and Important), so without
- *  a scope the server resolves each id and REFUSES any that is ambiguous rather
- *  than guessing (#152). `imap:` ids already carry their mailbox and ignore this. */
+ *  label aliasing puts one message in INBOX, All Mail and Important), so upstream
+ *  resolves an unscoped id and REFUSES any that is ambiguous rather than guessing
+ *  (#152). Fork (G4): both fields are required. */
 const BATCH_SOURCE_MAILBOX_SCHEMA = z
   .string()
-  .optional()
-  .describe(
-    "Mailbox the numeric ids were listed from (e.g. 'INBOX'). Must be paired with sourceAccount to form an unambiguous scope. Ignored for imap: ids."
-  );
+  .regex(/\S/, "sourceMailbox is required")
+  .describe("Mailbox the ids were listed from (e.g. 'INBOX').");
 
 const BATCH_SOURCE_ACCOUNT_SCHEMA = z
   .string()
-  .optional()
-  .describe(
-    "Account the numeric ids were listed from. Required when sourceMailbox is supplied; on its own it pins nothing."
-  );
+  .regex(/\S/, "sourceAccount is required")
+  .describe("Account the ids were listed from.");
 
 /** Apple Mail flag colors → the 0-6 palette index. `grey` is an alias for `gray`.
  *  Works on BOTH routes: AppleScript sets `flag index`, and the IMAP path writes
@@ -551,7 +547,8 @@ const server = new McpServer(
     description: "MCP server for managing Apple Mail - read, search, send, and organize emails",
   },
   // logging capability lets the IMAP IDLE watcher push new-mail notifications (B5).
-  { capabilities: { logging: {} } }
+  // Fork (G6): instructions.
+  { capabilities: { logging: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 
 function registerTool<
@@ -581,7 +578,7 @@ function registerTool<
       ...config,
       annotations: withSafetyAnnotations(name, annotationsFor(name, config.annotations)),
     },
-    cb
+    markUntrusted(name, guardChange(name, cb as never)) as typeof cb // Fork: G5, G6
   );
   // A disabled tool is neither listed nor callable (see toolMode.ts).
   if (!isToolAllowed(name, toolMode)) tool.disable();
@@ -591,6 +588,8 @@ function registerTool<
 /** Parsed once, after loadFileConfig() has filled the environment. */
 const toolMode = (() => {
   const config = readConfigText();
+  assertConfigReadable(config);
+  assertNoRefusedSettings(process.env, config);
   return resolveToolMode(process.env, config.text, config.unreadable);
 })();
 
@@ -644,7 +643,7 @@ function collectForensics(
   writeDestructiveAudit({ tool, args, serverVersion: version }, report);
   return {
     ...(report.countDeltas.length > 0 ? { countDelta: report.countDeltas } : {}),
-    warnings: reconciliationWarnings(report),
+    warnings: checkMoveReport(report), // Fork: G5
   };
 }
 
@@ -2422,7 +2421,7 @@ registerTool(
   "batch-delete-messages",
   {
     description:
-      "Use when: deleting multiple messages in one call (1–100 ids; moves them to Trash).\nReturns: counts of how many were deleted and how many failed, plus the distinct reasons for any failures.\nDo not use when: deleting just one (use delete-message) or filing messages away (use batch-move-messages).\nSafety: destructive and applies to many messages at once — require explicit user confirmation, and search-messages/list-messages first to confirm every id is correct before deleting. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+      "Use when: deleting multiple messages in one call (1–25 ids; moves them to Trash).\nReturns: counts of how many were deleted and how many failed, plus the distinct reasons for any failures.\nDo not use when: deleting just one (use delete-message) or filing messages away (use batch-move-messages).\nSafety: destructive and applies to many messages at once — require explicit user confirmation, and search-messages/list-messages first to confirm every id is correct before deleting. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,
@@ -2443,11 +2442,14 @@ registerTool(
   "batch-move-messages",
   {
     description:
-      "Use when: moving multiple messages (1–100 ids) into the same destination mailbox/folder in one call, e.g. bulk archiving.\nReturns: counts of how many were moved and how many failed, plus the distinct reasons for any failures.\nDo not use when: moving just one (use move-message) or deleting (use batch-delete-messages). Use list-mailboxes to confirm the destination name exists.\nSafety: moves many real messages at once — confirm the destination mailbox, and search-messages/list-messages first to confirm the ids. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from — not the destination) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+      'Use when: moving multiple messages (1–25 ids) into the same destination mailbox/folder in one call, e.g. bulk archiving.\nReturns: counts of how many were moved and how many failed, plus the distinct reasons for any failures.\nWorks for a single message too. Trash, junk, drafts, sent and outbox mailboxes are refused as destinations; use "To Delete" for mail the person wants gone. Use list-mailboxes to confirm the destination name exists.\nSafety: moves many real messages at once — show the person what will move and where, and get a yes first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from — not the destination) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.',
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       mailbox: z.string().min(1, "Destination mailbox is required"),
-      account: z.string().optional().describe("Account containing the destination mailbox"),
+      account: z
+        .string()
+        .regex(/\S/, "account is required")
+        .describe("Account containing the destination mailbox; must equal sourceAccount"),
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,
       sourceAccount: BATCH_SOURCE_ACCOUNT_SCHEMA,
     },
@@ -2466,7 +2468,7 @@ registerTool(
   "batch-mark-as-read",
   {
     description:
-      "Use when: marking multiple messages (1–100 ids) as read in one call.\nReturns: counts of how many were marked read and how many failed.\nDo not use when: marking just one (use mark-as-read) or marking unread (use batch-mark-as-unread). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+      "Use when: marking multiple messages (1–25 ids) as read in one call.\nReturns: counts of how many were marked read and how many failed.\nDo not use when: marking just one (use mark-as-read) or marking unread (use batch-mark-as-unread). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,
@@ -2494,7 +2496,7 @@ registerTool(
   "batch-mark-as-unread",
   {
     description:
-      "Use when: marking multiple messages (1–100 ids) as unread in one call.\nReturns: counts of how many were marked unread and how many failed.\nDo not use when: marking just one (use mark-as-unread) or marking read (use batch-mark-as-read). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+      "Use when: marking multiple messages (1–25 ids) as unread in one call.\nReturns: counts of how many were marked unread and how many failed.\nDo not use when: marking just one (use mark-as-unread) or marking read (use batch-mark-as-read). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,
@@ -2522,7 +2524,7 @@ registerTool(
   "batch-flag-messages",
   {
     description:
-      "Use when: flagging multiple messages (1–100 ids) in one call, optionally with a color (red/orange/yellow/green/blue/purple/gray).\nReturns: counts of how many were flagged and how many failed.\nDo not use when: flagging just one (use flag-message) or removing flags (use batch-unflag-messages). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.\nNote: the color is applied on both routes — AppleScript sets the flag index, IMAP writes the equivalent $MailFlagBit0/1/2 keywords Mail.app reads — so a mixed batch of numeric and `imap:` ids all end up colored, and search-messages' flagColor filter finds the whole set again later regardless of mailbox.",
+      "Use when: flagging multiple messages (1–25 ids) in one call, optionally with a color (red/orange/yellow/green/blue/purple/gray).\nReturns: counts of how many were flagged and how many failed.\nDo not use when: flagging just one (use flag-message) or removing flags (use batch-unflag-messages). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.\nNote: the color is applied on both routes — AppleScript sets the flag index, IMAP writes the equivalent $MailFlagBit0/1/2 keywords Mail.app reads — so a mixed batch of numeric and `imap:` ids all end up colored, and search-messages' flagColor filter finds the whole set again later regardless of mailbox.",
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       color: FLAG_COLOR_SCHEMA,
@@ -2556,7 +2558,7 @@ registerTool(
   "batch-unflag-messages",
   {
     description:
-      "Use when: removing flags from multiple messages (1–100 ids) in one call.\nReturns: counts of how many were unflagged and how many failed.\nDo not use when: unflagging just one (use unflag-message) or adding flags (use batch-flag-messages). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+      "Use when: removing flags from multiple messages (1–25 ids) in one call.\nReturns: counts of how many were unflagged and how many failed.\nDo not use when: unflagging just one (use unflag-message) or adding flags (use batch-flag-messages). Get the ids from search-messages or list-messages first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,

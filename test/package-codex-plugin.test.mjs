@@ -118,7 +118,6 @@ test("produces a deterministic, self-contained archive with unchanged source lau
     env: {
       PATH: process.env.PATH,
       APPLE_MAIL_MCP_CONFIG_FILE: join(dir, "no-config.json"),
-      APPLE_MAIL_MCP_IMAP_IDLE: "0",
     },
   });
   const responses = await new Promise((resolve, reject) => {
@@ -156,8 +155,9 @@ test("produces a deterministic, self-contained archive with unchanged source lau
     first.version
   );
   const tools = responses.find((response) => response.id === 2).result.tools;
-  assert.equal(tools.length, 56);
-  assert.ok(tools.some((tool) => tool.name === "update-saved-draft"));
+  // Fork: the locked mode offers 22 tools (src/fork/lock.test.ts checks which).
+  assert.equal(tools.length, 22);
+  assert.ok(!tools.some((tool) => tool.name === "update-saved-draft"));
 });
 
 test("optionally bundles local artwork and changes only generated manifest icon fields", (t) => {

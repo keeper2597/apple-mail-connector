@@ -98,6 +98,7 @@ import {
   type CollateralDiff,
   type DestructiveOpReport,
 } from "@/services/auditLog.js";
+import { assertMoveScope, assertSafeDestination } from "@/fork/safeMoves.js";
 import type {
   ComposeResult,
   Message,
@@ -6361,8 +6362,10 @@ ${this.errorEmit("              ")}
     account?: string,
     scope?: { account?: string; mailbox?: string }
   ): BatchOperationResult[] {
+    assertMoveScope(account, scope); // Fork: G4
     const targetAccount = this.resolveAccount(account);
     const targetMailbox = this.resolveMailbox(mailbox, targetAccount);
+    assertSafeDestination(targetMailbox, this.getCachedMailboxNames(targetAccount)); // Fork: G4
     const safeMailbox = escapeForAppleScript(targetMailbox);
     const safeAccount = escapeForAppleScript(targetAccount);
 
