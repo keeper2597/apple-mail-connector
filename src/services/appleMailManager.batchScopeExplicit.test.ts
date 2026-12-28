@@ -33,6 +33,10 @@ vi.mock("@/utils/applescript.js", async (importOriginal) => {
     ...actual,
     executeAppleScript: (script: string) => {
       h.calls.push(script);
+      // Fork (G4): a move checks its destination against the account's mailbox list.
+      if (script.includes("set mbNames to {}")) {
+        return { success: true, output: "INBOX, Archive", error: undefined as string | undefined };
+      }
       // Account enumeration — what resolveAccount() consults when the caller
       // names a source mailbox but no source account.
       if (script.includes("set accountList to {}")) {

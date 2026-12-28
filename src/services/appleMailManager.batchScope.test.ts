@@ -54,6 +54,10 @@ vi.mock("@/utils/applescript.js", async (importOriginal) => {
     ...actual,
     executeAppleScript: (script: string) => {
       h.calls.push(script);
+      // Fork (G4): a move checks its destination against the account's mailbox list.
+      if (script.includes("set mbNames to {}")) {
+        return { success: true, output: "INBOX, Archive", error: undefined as string | undefined };
+      }
       // The list script is the only one that builds `outputText`; everything
       // else (mutations) just needs a benign success.
       const output = script.includes("outputText") ? listPayload(["75816", "75791"]) : "ok";
@@ -121,7 +125,10 @@ describe("#152 — by-id mutations are scoped to the source mailbox", () => {
   });
 
   it("batch move scopes the SOURCE lookup while still resolving the destination", () => {
-    mgr.batchMoveMessages(["75816"], "Archive", "me@example.com");
+    mgr.batchMoveMessages(["75816"], "Archive", "me@example.com", {
+      account: "me@example.com",
+      mailbox: "INBOX",
+    });
     const s = lastScript();
 
     expect(s).toContain("set _tmb to missing value");

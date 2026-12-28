@@ -104326,6 +104326,56 @@ function bodyIndexStatus() {
 
 // src/services/appleMailManager.ts
 init_auditLog();
+
+// src/fork/safeMoves.ts
+init_mailboxName();
+var PROTECTED_NAMES = new Set(
+  [
+    "Trash",
+    "Deleted Items",
+    "Deleted Messages",
+    "Bin",
+    "Junk",
+    "Junk Email",
+    "Spam",
+    "Drafts",
+    "Draft",
+    "Sent",
+    "Sent Items",
+    "Sent Messages",
+    "Outbox"
+  ].map(mailboxNameKey)
+);
+var isProtected = (segment) => PROTECTED_NAMES.has(mailboxNameKey(segment.normalize("NFKC")));
+function assertMoveScope(account, source) {
+  if (!account?.trim() || !source?.account?.trim() || !source.mailbox?.trim()) {
+    throw new Error("A move needs account, sourceAccount and sourceMailbox. Nothing was moved.");
+  }
+  if (account !== source.account) {
+    throw new Error(
+      `Mail can only be moved within the same account, but account is "${account}" and sourceAccount is "${source.account}". Nothing was moved.`
+    );
+  }
+}
+function assertSafeDestination(destination, mailboxes) {
+  if (mailboxes.length === 0) {
+    throw new Error(
+      "The account's mailbox list is empty or could not be read, so the destination cannot be checked. Nothing was moved. Check that Mail is open, then try again in a minute."
+    );
+  }
+  if (destination.split("/").some(isProtected)) {
+    throw new Error(
+      `"${destination}" is a protected mailbox (trash, junk, drafts, sent or outbox). Nothing was moved. Use "To Delete" for mail the person wants gone.`
+    );
+  }
+  if (!mailboxes.includes(destination)) {
+    throw new Error(
+      `"${destination}" is not in the account's mailbox list. Nothing was moved. Use list-mailboxes for the exact name.`
+    );
+  }
+}
+
+// src/services/appleMailManager.ts
 function getMailboxScanThreshold() {
   const raw = process.env.APPLE_MAIL_MAX_SEARCH_MAILBOX;
   if (raw !== void 0) {
@@ -108613,8 +108663,10 @@ ${this.errorEmit("              ")}
    * then every matched message is moved in the same walk.
    */
   batchMoveMessages(ids, mailbox, account, scope) {
+    assertMoveScope(account, scope);
     const targetAccount = this.resolveAccount(account);
     const targetMailbox = this.resolveMailbox(mailbox, targetAccount);
+    assertSafeDestination(targetMailbox, this.getCachedMailboxNames(targetAccount));
     const safeMailbox = escapeForAppleScript(targetMailbox);
     const safeAccount = escapeForAppleScript(targetAccount);
     const setup = `
@@ -112141,12 +112193,8 @@ if (process.argv.includes(BODY_INDEX_BUILDER_ARG) && process.send) {
   });
 }
 loadFileConfig();
-var BATCH_SOURCE_MAILBOX_SCHEMA = external_exports.string().optional().describe(
-  "Mailbox the numeric ids were listed from (e.g. 'INBOX'). Must be paired with sourceAccount to form an unambiguous scope. Ignored for imap: ids."
-);
-var BATCH_SOURCE_ACCOUNT_SCHEMA = external_exports.string().optional().describe(
-  "Account the numeric ids were listed from. Required when sourceMailbox is supplied; on its own it pins nothing."
-);
+var BATCH_SOURCE_MAILBOX_SCHEMA = external_exports.string().regex(/\S/, "sourceMailbox is required").describe("Mailbox the ids were listed from (e.g. 'INBOX').");
+var BATCH_SOURCE_ACCOUNT_SCHEMA = external_exports.string().regex(/\S/, "sourceAccount is required").describe("Account the ids were listed from.");
 var FLAG_COLOR_INDEX = Object.fromEntries(
   FLAG_COLOR_NAMES.map((name2, index) => [name2, index])
 );
@@ -113653,11 +113701,11 @@ registerTool(
 registerTool(
   "batch-move-messages",
   {
-    description: "Use when: moving multiple messages (1\u201325 ids) into the same destination mailbox/folder in one call, e.g. bulk archiving.\nReturns: counts of how many were moved and how many failed, plus the distinct reasons for any failures.\nDo not use when: moving just one (use move-message) or deleting (use batch-delete-messages). Use list-mailboxes to confirm the destination name exists.\nSafety: moves many real messages at once \u2014 confirm the destination mailbox, and search-messages/list-messages first to confirm the ids. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from \u2014 not the destination) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+    description: 'Use when: moving multiple messages (1\u201325 ids) into the same destination mailbox/folder in one call, e.g. bulk archiving.\nReturns: counts of how many were moved and how many failed, plus the distinct reasons for any failures.\nWorks for a single message too. Trash, junk, drafts, sent and outbox mailboxes are refused as destinations; use "To Delete" for mail the person wants gone. Use list-mailboxes to confirm the destination name exists.\nSafety: moves many real messages at once \u2014 show the person what will move and where, and get a yes first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from \u2014 not the destination) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.',
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       mailbox: external_exports.string().min(1, "Destination mailbox is required"),
-      account: external_exports.string().optional().describe("Account containing the destination mailbox"),
+      account: external_exports.string().regex(/\S/, "account is required").describe("Account containing the destination mailbox; must equal sourceAccount"),
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,
       sourceAccount: BATCH_SOURCE_ACCOUNT_SCHEMA
     },

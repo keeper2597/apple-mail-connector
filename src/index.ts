@@ -207,22 +207,18 @@ loadFileConfig();
 
 /** Source scope for a batch of NUMERIC ids: the account+mailbox they were listed
  *  from. A numeric Mail.app id can match in several mailboxes at once (Gmail
- *  label aliasing puts one message in INBOX, All Mail and Important), so without
- *  a scope the server resolves each id and REFUSES any that is ambiguous rather
- *  than guessing (#152). `imap:` ids already carry their mailbox and ignore this. */
+ *  label aliasing puts one message in INBOX, All Mail and Important), so upstream
+ *  resolves an unscoped id and REFUSES any that is ambiguous rather than guessing
+ *  (#152). Fork (G4): both fields are required. */
 const BATCH_SOURCE_MAILBOX_SCHEMA = z
   .string()
-  .optional()
-  .describe(
-    "Mailbox the numeric ids were listed from (e.g. 'INBOX'). Must be paired with sourceAccount to form an unambiguous scope. Ignored for imap: ids."
-  );
+  .regex(/\S/, "sourceMailbox is required")
+  .describe("Mailbox the ids were listed from (e.g. 'INBOX').");
 
 const BATCH_SOURCE_ACCOUNT_SCHEMA = z
   .string()
-  .optional()
-  .describe(
-    "Account the numeric ids were listed from. Required when sourceMailbox is supplied; on its own it pins nothing."
-  );
+  .regex(/\S/, "sourceAccount is required")
+  .describe("Account the ids were listed from.");
 
 /** Apple Mail flag colors → the 0-6 palette index. `grey` is an alias for `gray`.
  *  Works on BOTH routes: AppleScript sets `flag index`, and the IMAP path writes
@@ -2446,11 +2442,14 @@ registerTool(
   "batch-move-messages",
   {
     description:
-      "Use when: moving multiple messages (1–25 ids) into the same destination mailbox/folder in one call, e.g. bulk archiving.\nReturns: counts of how many were moved and how many failed, plus the distinct reasons for any failures.\nDo not use when: moving just one (use move-message) or deleting (use batch-delete-messages). Use list-mailboxes to confirm the destination name exists.\nSafety: moves many real messages at once — confirm the destination mailbox, and search-messages/list-messages first to confirm the ids. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from — not the destination) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.",
+      'Use when: moving multiple messages (1–25 ids) into the same destination mailbox/folder in one call, e.g. bulk archiving.\nReturns: counts of how many were moved and how many failed, plus the distinct reasons for any failures.\nWorks for a single message too. Trash, junk, drafts, sent and outbox mailboxes are refused as destinations; use "To Delete" for mail the person wants gone. Use list-mailboxes to confirm the destination name exists.\nSafety: moves many real messages at once — show the person what will move and where, and get a yes first. Pass sourceMailbox/sourceAccount (the mailbox you listed the ids from — not the destination) so each numeric id is pinned to that mailbox; an id that matches in several mailboxes is refused, not guessed.',
     inputSchema: {
       ids: BATCH_IDS_SCHEMA,
       mailbox: z.string().min(1, "Destination mailbox is required"),
-      account: z.string().optional().describe("Account containing the destination mailbox"),
+      account: z
+        .string()
+        .regex(/\S/, "account is required")
+        .describe("Account containing the destination mailbox; must equal sourceAccount"),
       sourceMailbox: BATCH_SOURCE_MAILBOX_SCHEMA,
       sourceAccount: BATCH_SOURCE_ACCOUNT_SCHEMA,
     },
