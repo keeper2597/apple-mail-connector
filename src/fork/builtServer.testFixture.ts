@@ -76,10 +76,11 @@ export function runBundle(name: string, env: Record<string, string>, args: strin
   return { status, stderr };
 }
 
-export async function connect(env: Record<string, string>): Promise<Client> {
+export async function connect(
+  env: Record<string, string>,
+  entry = bundle("index.js")
+): Promise<Client> {
   const client = new Client({ name: "fork-guardrail-test", version: "0.0.0" });
-  await client.connect(
-    new StdioClientTransport({ command: process.execPath, args: [bundle("index.js")], env })
-  );
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [entry], env }));
   return client;
 }

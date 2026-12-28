@@ -4,8 +4,9 @@ A locked-down fork of [`sweetrb/apple-mail-mcp`](https://github.com/sweetrb/appl
 It lets an assistant help tidy Apple Mail: read, move, flag and mark messages.
 Sending, deleting, creating rules and changing settings are blocked in code.
 
-**Status:** all the guardrails below are built and tested against a simulated Mail. None of it
-has been tried on a real Mail app yet, so do not use it on real mail.
+**Status:** all the guardrails below are built and tested against a simulated Mail, and it can be
+packaged for the Claude desktop app. None of it has been tried on a real Mail app yet, so do not
+use it on real mail.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
@@ -38,6 +39,18 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 - To clear one: read the log, quit Claude, delete that file, reopen Claude.
 - A stop can be a false alarm. Mail moved elsewhere at the same moment, such as on a phone or by a rule, looks the same.
 
+## Packaging for the Claude desktop app
+
+`scripts/fork/package.sh` builds `dist/apple-mail-connector-<version>.mcpb` and prints its SHA-256.
+It refuses to run with uncommitted changes. The same commit gives the same hash, so a release can
+be rebuilt and compared. To check a download: `shasum -a 256 <file>`.
+
+- The version is in `scripts/fork/extension/manifest.json`. Raise it for each release.
+- It has one setting, "Allow changes", off by default. Off runs `read_only`; on runs `cleanup`. If the setting is missing or garbled, it runs `read_only`. The package ignores `APPLE_MAIL_MCP_MODE`.
+- It runs on the Node built into Claude, so nothing else needs installing.
+- It has no auto-update. Publishing and installing are done by hand.
+- When macOS asks, allow Claude to control Mail. Don't grant Full Disk Access; it isn't needed.
+
 ## Watching upstream
 
 `UPSTREAM.json` holds the last upstream commit a person reviewed. Three jobs look for anything newer. They only report: nothing merges or installs itself.
@@ -68,6 +81,7 @@ The clone doesn't update itself. Run `git pull` there after changing the script.
 ## Known limits
 
 - `codex/` still launches upstream's npm package, which has none of these limits. Don't install the Codex plugin from this repo.
+- The package can't set Claude's approval for each tool. Whoever installs it must do that by hand.
 - Protected mailbox names are matched in English only, against a fixed list in `src/fork/safeMoves.ts`.
 - The circuit breaker compares message counts, which Mail can report late. It can miss an extra message.
 - The log can't name the messages that left a mailbox of more than 2,000. The result says so when that happens.
