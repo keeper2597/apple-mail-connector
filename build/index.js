@@ -49288,7 +49288,7 @@ var require_imap_flow = __commonJS({
       }
       return Math.floor(delay);
     };
-    var ImapFlow3 = class extends EventEmitter7 {
+    var ImapFlow4 = class extends EventEmitter7 {
       /**
        * Current module version as a static class property
        * @property {String} version Module version
@@ -52669,7 +52669,7 @@ var require_imap_flow = __commonJS({
         };
       }
     };
-    module.exports.ImapFlow = ImapFlow3;
+    module.exports.ImapFlow = ImapFlow4;
   }
 });
 
@@ -67168,6 +67168,317 @@ var init_smtpMailer = __esm({
   }
 });
 
+// src/utils/serialize.ts
+function createSerialGate(settleMs = 50) {
+  let tail = Promise.resolve();
+  return (task) => {
+    const result = tail.then(task);
+    tail = result.then(
+      () => settle2(settleMs),
+      () => settle2(settleMs)
+    );
+    return result;
+  };
+}
+function settle2(ms) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve5) => setTimeout(resolve5, ms));
+}
+var init_serialize = __esm({
+  "src/utils/serialize.ts"() {
+    "use strict";
+  }
+});
+
+// src/utils/messageLocation.ts
+function locationSuffix(mailbox, account) {
+  if (typeof mailbox !== "string" || mailbox === "") return "";
+  const owner = typeof account === "string" && account !== "" ? ` (${account})` : "";
+  return ` | in "${mailbox}"${owner}`;
+}
+function spansLocations(rows) {
+  return rows.some((r) => r.mailbox !== rows[0].mailbox || r.account !== rows[0].account);
+}
+var init_messageLocation = __esm({
+  "src/utils/messageLocation.ts"() {
+    "use strict";
+  }
+});
+
+// src/tools/respond.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+function messageSummary(m) {
+  return {
+    id: m.id,
+    subject: m.subject,
+    sender: m.sender,
+    // `m.dateReceived` can be a genuine `Date` instance that is nonetheless
+    // INVALID: `parseAppleScriptDate` (appleMailManager.ts) returns `new
+    // Date(NaN)` rather than `undefined` when Mail's own "date received" /
+    // "date sent" property doesn't parse, and `instanceof Date` is true for an
+    // invalid Date too. Calling `.toISOString()` unconditionally threw
+    // `RangeError: Invalid time value` out of search-messages/list-messages for
+    // any AppleScript-backed row with an unparseable arrival date (#226
+    // follow-up) — omitted-as-empty, never invented, same contract as the IMAP
+    // rows' `isoOrEmpty`.
+    dateReceived: m.dateReceived instanceof Date ? Number.isNaN(m.dateReceived.getTime()) ? "" : m.dateReceived.toISOString() : m.dateReceived,
+    // Same omitted-as-empty-string contract as dateReceived above, and the
+    // same shape the IMAP path's `structuredRow` already emits for
+    // `dateSent`. `m.dateSent` is only ever set to an already-plausible, valid
+    // Date here (appleMailManager.ts's `parseMessageList` applies the
+    // `plausibleDateSent` guard before populating it), so this mainly covers
+    // the "absent" case, but stays defensive against an invalid Date too.
+    dateSent: m.dateSent instanceof Date ? Number.isNaN(m.dateSent.getTime()) ? "" : m.dateSent.toISOString() : "",
+    isRead: m.isRead,
+    isFlagged: m.isFlagged,
+    // Omitted (undefined -> dropped by JSON) when unflagged or flagged with
+    // Mail's plain default and no explicit color — same contract as the IMAP
+    // path's structuredRow (#286).
+    flagColor: m.flagColor,
+    mailbox: m.mailbox,
+    account: m.account,
+    hasAttachments: m.hasAttachments
+  };
+}
+function formatMessageLines(messages, opts) {
+  const located = !(opts.mailbox && opts.account) || spansLocations(messages);
+  return messages.map(
+    (m) => `  - ID: ${m.id} | ${m.dateReceived.toLocaleDateString()} | ${m.subject} (from: ${m.sender})` + (opts.readState ? ` [${m.isRead ? "read" : "unread"}]` : "") + (located ? locationSuffix(m.mailbox, m.account) : "")
+  ).join("\n");
+}
+function successResponse(message, structured) {
+  const res = {
+    content: [{ type: "text", text: message }]
+  };
+  if (structured !== void 0) res.structuredContent = structured;
+  return res;
+}
+function errorResponse(message, structured) {
+  const res = {
+    content: [{ type: "text", text: message }],
+    isError: true
+  };
+  if (structured !== void 0) res.structuredContent = structured;
+  return res;
+}
+function searchBackendInfo(diagnostics) {
+  const byAccount = diagnostics.backendByAccount ?? {};
+  const entries = Object.entries(byAccount);
+  if (entries.length === 0) return { backend: "applescript", note: "" };
+  const kinds = new Set(entries.map(([, b]) => b));
+  if (kinds.size === 1) {
+    const [only] = kinds;
+    return { backend: only, note: ` [backend: ${only}]` };
+  }
+  const detail = entries.map(([acct, b]) => `${acct}: ${b}`).join(", ");
+  return { backend: "mixed", backendByAccount: byAccount, note: ` [backend: ${detail}]` };
+}
+function partialCoverageBlock(diagnostics) {
+  const notes = [];
+  if (diagnostics.timedOutAccounts.length > 0) {
+    notes.push(`timed out (no results) for account(s): ${diagnostics.timedOutAccounts.join(", ")}`);
+  }
+  if (diagnostics.skippedLargeMailboxes.length > 0) {
+    notes.push(
+      `skipped mailbox(es) too large to scan via AppleScript: ${diagnostics.skippedLargeMailboxes.join(", ")} \u2014 scope with \`mailbox\` (+ a \`dateFrom\`/\`dateTo\` window for search) to reach them`
+    );
+  }
+  if (diagnostics.notSearchedMailboxes.length > 0) {
+    notes.push(
+      `could not finish scanning mailbox(es): ${diagnostics.notSearchedMailboxes.join(", ")}`
+    );
+  }
+  if (notes.length === 0) return "";
+  return `
+
+\u26A0\uFE0F  Partial results \u2014 this is NOT a confirmed "no such mail":
+${notes.map((n) => `  - ${n}`).join("\n")}`;
+}
+function currentCallTiming() {
+  return callTiming.getStore();
+}
+function withErrorHandling(handler, errorPrefix) {
+  return async (params, extra) => {
+    const arrivedAt = Date.now();
+    const signal = extra?.signal;
+    return serializeAppleScript(async () => {
+      if (signal?.aborted) {
+        return errorResponse(`${errorPrefix}: request was cancelled before it started`);
+      }
+      const timing = { arrivedAt, queueWaitMs: Date.now() - arrivedAt, signal };
+      return callTiming.run(timing, async () => {
+        try {
+          return await handler(params);
+        } catch (error63) {
+          const message = error63 instanceof Error ? error63.message : "Unknown error";
+          return errorResponse(`${errorPrefix}: ${message}`);
+        }
+      });
+    });
+  };
+}
+var serializeAppleScript, callTiming;
+var init_respond = __esm({
+  "src/tools/respond.ts"() {
+    "use strict";
+    init_serialize();
+    init_messageLocation();
+    serializeAppleScript = createSerialGate();
+    callTiming = new AsyncLocalStorage();
+  }
+});
+
+// src/fork/icloud.ts
+function mailboxName(address) {
+  return /^([^\s@"\\]+)@(?:mac|me|icloud)\.com$/i.exec(address.trim())?.[1].toLowerCase();
+}
+function takeICloudSettings(env) {
+  const address = filled(env[ADDRESS_ENV]);
+  const password = filled(env[PASSWORD_ENV]).replace(/\s+/g, "");
+  delete env[ADDRESS_ENV];
+  delete env[PASSWORD_ENV];
+  if (!address && !password) return void 0;
+  if (!mailboxName(address)) {
+    return {
+      problem: "The iCloud address setting must be an @mac.com, @me.com or @icloud.com address."
+    };
+  }
+  if (!/^[a-z]{4}(-?[a-z]{4}){3}$/i.test(password)) {
+    return {
+      problem: `The iCloud password setting is ${password ? "not an app-specific password" : "empty"}. ${APP_PASSWORD_HELP}`
+    };
+  }
+  return { address, password };
+}
+function heldPassword(host) {
+  return icloud && "password" in icloud && host === ICLOUD_HOST ? icloud.password : void 0;
+}
+function readOnlyClient(client) {
+  const c = client;
+  const lock = c.getMailboxLock;
+  c.getMailboxLock = (path3, options) => lock.call(client, path3, { ...options, readOnly: true });
+  for (const name2 of WRITES) {
+    c[name2] = () => Promise.reject(new Error(`This build only reads over IMAP (${name2}).`));
+  }
+  return client;
+}
+async function connectICloud(settings, listAccounts, signIn = signInToApple) {
+  if ("problem" in settings) return { problem: settings.problem, final: true };
+  const { address, password } = settings;
+  const name2 = mailboxName(address);
+  const { accounts, failed } = listAccounts();
+  if (failed) {
+    return { problem: "Could not read the accounts in Mail. Is Mail open?", final: false };
+  }
+  const matches = accounts.filter((a) => a.addresses.some((x) => mailboxName(x) === name2));
+  if (matches.length !== 1) {
+    return {
+      problem: matches.length ? "More than one account in Mail has the iCloud address from the settings." : "No account in Mail has the iCloud address from the settings. Check its spelling.",
+      final: false
+    };
+  }
+  const typed = address.slice(0, address.indexOf("@"));
+  for (const user of [typed, address]) {
+    let accepted;
+    try {
+      accepted = await signIn(user, password);
+    } catch (error63) {
+      const why = error63.code ?? "no answer";
+      return { problem: `Could not reach Apple's mail server (${why}). Try again.`, final: false };
+    }
+    if (!accepted) continue;
+    const [{ name: label, addresses: addresses2 }] = matches;
+    const names = [label, label.toLowerCase(), address, ...addresses2];
+    for (const domain2 of ["mac.com", "me.com", "icloud.com"]) names.push(`${name2}@${domain2}`);
+    return {
+      accountsJson: JSON.stringify(
+        [...new Set(names)].map((account) => ({ account, user, host: ICLOUD_HOST, port: 993 }))
+      )
+    };
+  }
+  return {
+    problem: `Apple refused the sign-in. The password may be mistyped or revoked; changing the Apple password also cancels it. ${APP_PASSWORD_HELP} Then turn the extension off and on.`,
+    final: true
+  };
+}
+function withICloud(listAccounts, settings = icloud, env = process.env, signIn) {
+  let ready = false;
+  let refused;
+  let attempt;
+  const problemNow = async () => {
+    const result = await connectICloud(settings, listAccounts, signIn);
+    if ("accountsJson" in result) {
+      env[ACCOUNTS_ENV] = result.accountsJson;
+      ready = true;
+      return void 0;
+    }
+    if (result.final) refused = result.problem;
+    return result.problem;
+  };
+  return (run2) => {
+    if (!settings) return run2;
+    return async (...args) => {
+      if (!ready) {
+        const problem = refused ?? await (attempt ??= problemNow().finally(() => attempt = void 0));
+        if (problem) return errorResponse(`iCloud reading is not working. ${problem}`);
+      }
+      return run2(...args);
+    };
+  };
+}
+var import_imapflow, ADDRESS_ENV, PASSWORD_ENV, ICLOUD_HOST, ACCOUNTS_ENV, filled, APP_PASSWORD_HELP, icloud, WRITES, signInToApple;
+var init_icloud = __esm({
+  "src/fork/icloud.ts"() {
+    "use strict";
+    import_imapflow = __toESM(require_imap_flow(), 1);
+    init_respond();
+    ADDRESS_ENV = "APPLE_MAIL_CONNECTOR_ICLOUD_ADDRESS";
+    PASSWORD_ENV = "APPLE_MAIL_CONNECTOR_ICLOUD_PASSWORD";
+    ICLOUD_HOST = "imap.mail.me.com";
+    ACCOUNTS_ENV = "APPLE_MAIL_MCP_IMAP_ACCOUNTS";
+    filled = (value) => value === void 0 || value.trim().startsWith("${user_config.") ? "" : value.trim();
+    APP_PASSWORD_HELP = "Create an app-specific password at account.apple.com, under Sign-In & Security, and paste it into the extension's settings. Never use the normal Apple password.";
+    icloud = takeICloudSettings(process.env);
+    WRITES = [
+      "append",
+      "mailboxCreate",
+      "mailboxDelete",
+      "mailboxRename",
+      "mailboxSubscribe",
+      "mailboxUnsubscribe",
+      "messageCopy",
+      "messageDelete",
+      "messageFlagsAdd",
+      "messageFlagsRemove",
+      "messageFlagsSet",
+      "messageMove",
+      "setFlagColor"
+    ];
+    signInToApple = async (user, pass) => {
+      const client = new import_imapflow.ImapFlow({
+        host: ICLOUD_HOST,
+        port: 993,
+        secure: true,
+        auth: { user, pass },
+        logger: false,
+        connectionTimeout: 15e3,
+        greetingTimeout: 15e3
+      });
+      client.on("error", () => {
+      });
+      try {
+        await client.connect();
+        return true;
+      } catch (error63) {
+        if (error63.authenticationFailed) return false;
+        throw error63;
+      } finally {
+        client.close();
+      }
+    };
+  }
+});
+
 // src/utils/attachmentName.ts
 function sameAttachmentName(stored, requested) {
   if (stored == null || requested == null) return false;
@@ -67191,21 +67502,6 @@ function nfc(name2) {
 }
 var init_mailboxName = __esm({
   "src/utils/mailboxName.ts"() {
-    "use strict";
-  }
-});
-
-// src/utils/messageLocation.ts
-function locationSuffix(mailbox, account) {
-  if (typeof mailbox !== "string" || mailbox === "") return "";
-  const owner = typeof account === "string" && account !== "" ? ` (${account})` : "";
-  return ` | in "${mailbox}"${owner}`;
-}
-function spansLocations(rows) {
-  return rows.some((r) => r.mailbox !== rows[0].mailbox || r.account !== rows[0].account);
-}
-var init_messageLocation = __esm({
-  "src/utils/messageLocation.ts"() {
     "use strict";
   }
 });
@@ -68481,7 +68777,7 @@ function specToConfig(spec, allowPlaintext = false) {
   if (!Number.isInteger(spec.port) || spec.port <= 0) {
     throw new Error(`Invalid IMAP port for account "${spec.accountLabel}": "${spec.port}".`);
   }
-  let pass = spec.password;
+  let pass = spec.password ?? heldPassword(spec.host);
   if (!pass && spec.keychainService) {
     pass = readKeychainPassword(spec.keychainService, spec.keychainAccount || spec.user) ?? void 0;
   }
@@ -70754,15 +71050,16 @@ async function imapThread(id, deps = {}, limit = 50) {
     true
   );
 }
-var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
+var import_imapflow2, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
 var init_imapClient = __esm({
   "src/services/imapClient.ts"() {
     "use strict";
     init_callStop();
-    import_imapflow = __toESM(require_imap_flow(), 1);
+    import_imapflow2 = __toESM(require_imap_flow(), 1);
     init_addressparser();
     init_smtpMailer();
     init_docsUrls();
+    init_icloud();
     init_attachmentName();
     init_mailboxName();
     init_messageLocation();
@@ -70800,7 +71097,7 @@ var init_imapClient = __esm({
         }
       };
       const noop = () => void 0;
-      const client = new import_imapflow.ImapFlow({
+      const client = new import_imapflow2.ImapFlow({
         ...buildImapConnectionOptions(cfg),
         logger: { trace: noop, debug: noop, info: noop, warn: keepErr, error: keepErr, fatal: keepErr }
       });
@@ -70829,7 +71126,7 @@ var init_imapClient = __esm({
       } finally {
         signal?.removeEventListener("abort", onAbort);
       }
-      return client;
+      return readOnlyClient(client);
     };
     SPECIAL_USE_ALIASES = {
       "all mail": "\\all",
@@ -110327,143 +110624,7 @@ ${originalPlainText}`;
 
 // src/tools/compose.ts
 init_mimeParse();
-
-// src/tools/respond.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-
-// src/utils/serialize.ts
-function createSerialGate(settleMs = 50) {
-  let tail = Promise.resolve();
-  return (task) => {
-    const result = tail.then(task);
-    tail = result.then(
-      () => settle2(settleMs),
-      () => settle2(settleMs)
-    );
-    return result;
-  };
-}
-function settle2(ms) {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve5) => setTimeout(resolve5, ms));
-}
-
-// src/tools/respond.ts
-init_messageLocation();
-function messageSummary(m) {
-  return {
-    id: m.id,
-    subject: m.subject,
-    sender: m.sender,
-    // `m.dateReceived` can be a genuine `Date` instance that is nonetheless
-    // INVALID: `parseAppleScriptDate` (appleMailManager.ts) returns `new
-    // Date(NaN)` rather than `undefined` when Mail's own "date received" /
-    // "date sent" property doesn't parse, and `instanceof Date` is true for an
-    // invalid Date too. Calling `.toISOString()` unconditionally threw
-    // `RangeError: Invalid time value` out of search-messages/list-messages for
-    // any AppleScript-backed row with an unparseable arrival date (#226
-    // follow-up) — omitted-as-empty, never invented, same contract as the IMAP
-    // rows' `isoOrEmpty`.
-    dateReceived: m.dateReceived instanceof Date ? Number.isNaN(m.dateReceived.getTime()) ? "" : m.dateReceived.toISOString() : m.dateReceived,
-    // Same omitted-as-empty-string contract as dateReceived above, and the
-    // same shape the IMAP path's `structuredRow` already emits for
-    // `dateSent`. `m.dateSent` is only ever set to an already-plausible, valid
-    // Date here (appleMailManager.ts's `parseMessageList` applies the
-    // `plausibleDateSent` guard before populating it), so this mainly covers
-    // the "absent" case, but stays defensive against an invalid Date too.
-    dateSent: m.dateSent instanceof Date ? Number.isNaN(m.dateSent.getTime()) ? "" : m.dateSent.toISOString() : "",
-    isRead: m.isRead,
-    isFlagged: m.isFlagged,
-    // Omitted (undefined -> dropped by JSON) when unflagged or flagged with
-    // Mail's plain default and no explicit color — same contract as the IMAP
-    // path's structuredRow (#286).
-    flagColor: m.flagColor,
-    mailbox: m.mailbox,
-    account: m.account,
-    hasAttachments: m.hasAttachments
-  };
-}
-function formatMessageLines(messages, opts) {
-  const located = !(opts.mailbox && opts.account) || spansLocations(messages);
-  return messages.map(
-    (m) => `  - ID: ${m.id} | ${m.dateReceived.toLocaleDateString()} | ${m.subject} (from: ${m.sender})` + (opts.readState ? ` [${m.isRead ? "read" : "unread"}]` : "") + (located ? locationSuffix(m.mailbox, m.account) : "")
-  ).join("\n");
-}
-function successResponse(message, structured) {
-  const res = {
-    content: [{ type: "text", text: message }]
-  };
-  if (structured !== void 0) res.structuredContent = structured;
-  return res;
-}
-function errorResponse(message, structured) {
-  const res = {
-    content: [{ type: "text", text: message }],
-    isError: true
-  };
-  if (structured !== void 0) res.structuredContent = structured;
-  return res;
-}
-function searchBackendInfo(diagnostics) {
-  const byAccount = diagnostics.backendByAccount ?? {};
-  const entries = Object.entries(byAccount);
-  if (entries.length === 0) return { backend: "applescript", note: "" };
-  const kinds = new Set(entries.map(([, b]) => b));
-  if (kinds.size === 1) {
-    const [only] = kinds;
-    return { backend: only, note: ` [backend: ${only}]` };
-  }
-  const detail = entries.map(([acct, b]) => `${acct}: ${b}`).join(", ");
-  return { backend: "mixed", backendByAccount: byAccount, note: ` [backend: ${detail}]` };
-}
-function partialCoverageBlock(diagnostics) {
-  const notes = [];
-  if (diagnostics.timedOutAccounts.length > 0) {
-    notes.push(`timed out (no results) for account(s): ${diagnostics.timedOutAccounts.join(", ")}`);
-  }
-  if (diagnostics.skippedLargeMailboxes.length > 0) {
-    notes.push(
-      `skipped mailbox(es) too large to scan via AppleScript: ${diagnostics.skippedLargeMailboxes.join(", ")} \u2014 scope with \`mailbox\` (+ a \`dateFrom\`/\`dateTo\` window for search) to reach them`
-    );
-  }
-  if (diagnostics.notSearchedMailboxes.length > 0) {
-    notes.push(
-      `could not finish scanning mailbox(es): ${diagnostics.notSearchedMailboxes.join(", ")}`
-    );
-  }
-  if (notes.length === 0) return "";
-  return `
-
-\u26A0\uFE0F  Partial results \u2014 this is NOT a confirmed "no such mail":
-${notes.map((n) => `  - ${n}`).join("\n")}`;
-}
-var serializeAppleScript = createSerialGate();
-var callTiming = new AsyncLocalStorage();
-function currentCallTiming() {
-  return callTiming.getStore();
-}
-function withErrorHandling(handler, errorPrefix) {
-  return async (params, extra) => {
-    const arrivedAt = Date.now();
-    const signal = extra?.signal;
-    return serializeAppleScript(async () => {
-      if (signal?.aborted) {
-        return errorResponse(`${errorPrefix}: request was cancelled before it started`);
-      }
-      const timing = { arrivedAt, queueWaitMs: Date.now() - arrivedAt, signal };
-      return callTiming.run(timing, async () => {
-        try {
-          return await handler(params);
-        } catch (error63) {
-          const message = error63 instanceof Error ? error63.message : "Unknown error";
-          return errorResponse(`${errorPrefix}: ${message}`);
-        }
-      });
-    });
-  };
-}
-
-// src/tools/compose.ts
+init_respond();
 async function readOriginal(deps, id, cfg, recoverReplyText = false, scope) {
   if (decodeImapId(id)) {
     const source = await deps.imapSource(id);
@@ -110800,6 +110961,7 @@ function runForward(deps, args) {
 
 // src/tools/serialEmail.ts
 init_smtpMailer();
+init_respond();
 function createSerialEmailHandler(deps) {
   return withErrorHandling(
     async ({ recipients: recipients2, subject, body, account, transport: transport2, delayMs }) => {
@@ -110875,6 +111037,7 @@ ${details}`,
 }
 
 // src/tools/threading.ts
+init_respond();
 function threadingHeaders(args) {
   const inReplyTo = args.inReplyTo?.trim() || void 0;
   const references = args.references?.length ? args.references : void 0;
@@ -110940,6 +111103,7 @@ async function runThreadedDraft(deps, args) {
 
 // src/index.ts
 init_imapClient();
+init_respond();
 
 // src/tools/mailboxListing.ts
 function unlistableStoreError(account, error63, knownAccounts) {
@@ -110955,6 +111119,9 @@ function unlistableStoreError(account, error63, knownAccounts) {
   }
   return parts.join("\n\n");
 }
+
+// src/schemas.ts
+init_icloud();
 
 // src/fork/policy.ts
 var ALLOWED_MODES = ["cleanup", "read_only"];
@@ -111015,7 +111182,10 @@ function isConfigFileKeyAllowed(key) {
 
 // src/schemas.ts
 init_attachmentLimits();
-var MESSAGE_ID_SCHEMA = external_exports.string().regex(/^\d+$/, "Message ID must be numeric (imap: ids are not supported)");
+var MESSAGE_ID_SCHEMA = external_exports.string().regex(
+  icloud ? /^(\d+|imap:[A-Za-z0-9_-]+)$/ : /^\d+$/,
+  icloud ? "Message ID must be numeric or an IMAP id (imap:\u2026)" : "Message ID must be numeric (imap: ids are not supported)"
+);
 var BATCH_IDS_SCHEMA = external_exports.array(MESSAGE_ID_SCHEMA).min(1, "At least one message ID is required").max(MAX_BATCH_IDS, `Cannot process more than ${MAX_BATCH_IDS} messages in a single batch`);
 var DATE_FILTER_SCHEMA = external_exports.string().regex(
   /^[a-zA-Z0-9 ,/\-:]+$/,
@@ -111054,6 +111224,7 @@ var REFERENCES_SCHEMA = external_exports.array(MESSAGE_ID_TOKEN_SCHEMA).min(1, "
 
 // src/tools/savedDraft.ts
 init_smtpMailer();
+init_respond();
 var header = external_exports.string().max(1e4).regex(/^[^\r\n\u0000]*$/, "Headers cannot contain CR, LF or NUL");
 var recipients = external_exports.array(header.min(1)).max(100);
 var SAVED_DRAFT_CHANGES_SCHEMA = external_exports.object({
@@ -111191,6 +111362,7 @@ async function runUpdateSavedDraft(input2, update) {
 init_callStop();
 
 // src/tools/batchResults.ts
+init_respond();
 async function hybridBatchCounts(ids, appleFn, imapFn) {
   const distinctIds = [...new Set(ids)];
   const imapIds = distinctIds.filter((i) => i.startsWith("imap:"));
@@ -111470,6 +111642,7 @@ function formatMergedRows(rows, showReadState = true) {
 
 // src/services/messageRouter.ts
 init_imapClient();
+init_respond();
 async function routeMessage(id, opts) {
   if (decodeImapId(id)) {
     const r = await opts.imap();
@@ -111797,10 +111970,10 @@ init_mimeParse();
 init_headers();
 
 // src/services/imapIdle.ts
-var import_imapflow2 = __toESM(require_imap_flow(), 1);
+var import_imapflow3 = __toESM(require_imap_flow(), 1);
 init_imapClient();
 var defaultIdleConnect = async (cfg) => {
-  const client = new import_imapflow2.ImapFlow(buildImapConnectionOptions(cfg));
+  const client = new import_imapflow3.ImapFlow(buildImapConnectionOptions(cfg));
   client.on("error", () => {
   });
   try {
@@ -112132,6 +112305,9 @@ function askPerson(text, button, seconds, signal) {
     );
   });
 }
+
+// src/fork/changeGuard.ts
+init_respond();
 
 // src/utils/toolMode.ts
 var TOOL_MODE_ENV = "APPLE_MAIL_MCP_MODE";
@@ -112558,6 +112734,7 @@ ask("/list").then((data) => {
 `;
 
 // src/fork/review.ts
+init_respond();
 var REVIEW_FOLDER = "To Delete";
 var MAX_SHOWN = 500;
 var MAX_TEXT = 2e4;
@@ -112783,6 +112960,9 @@ async function openReview(deps, account) {
     { shown: messages.length }
   );
 }
+
+// src/index.ts
+init_icloud();
 
 // src/fork/untrusted.ts
 import { randomBytes as randomBytes2 } from "node:crypto";
@@ -113044,8 +113224,8 @@ function registerTool(name2, config2, cb) {
       ...config2,
       annotations: withSafetyAnnotations(name2, annotationsFor(name2, config2.annotations))
     },
-    markUntrusted(name2, guardChange(name2, cb))
-    // Fork: G5, G6
+    markUntrusted(name2, needsICloud(guardChange(name2, cb)))
+    // Fork: G5, G6, G10
   );
   if (!isToolAllowed(name2, toolMode)) tool.disable();
   return tool;
@@ -113054,7 +113234,8 @@ var toolMode = (() => {
   const config2 = readConfigText();
   assertConfigReadable(config2);
   assertNoRefusedSettings(process.env, config2);
-  return resolveToolMode(process.env, config2.text, config2.unreadable);
+  const mode = resolveToolMode(process.env, config2.text, config2.unreadable);
+  return icloud ? "read_only" : mode;
 })();
 function readConfigText() {
   try {
@@ -113065,6 +113246,7 @@ function readConfigText() {
   }
 }
 var mailManager = new AppleMailManager();
+var needsICloud = withICloud(() => mailManager.listAccountsChecked({ timeoutMs: 3e4 }));
 registerResourcesAndPrompts(server, mailManager, (tool) => isToolAllowed(tool, toolMode));
 function collectForensics(tool, args) {
   const report = mailManager.consumeLastForensics();

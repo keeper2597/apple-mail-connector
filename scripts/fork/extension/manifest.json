@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "apple-mail-connector",
   "display_name": "Apple Mail Tidy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Helps you tidy Apple Mail: find, read, move, flag and mark messages. Only you can delete, on a page it opens. It cannot send mail.",
   "author": { "name": "keeper2597", "url": "https://github.com/keeper2597/apple-mail-connector" },
   "license": "MIT",
@@ -16,7 +16,11 @@
     "mcp_config": {
       "command": "node",
       "args": ["${__dirname}/start.mjs"],
-      "env": { "APPLE_MAIL_CONNECTOR_ALLOW_CHANGES": "${user_config.allow_changes}" }
+      "env": {
+        "APPLE_MAIL_CONNECTOR_ALLOW_CHANGES": "${user_config.allow_changes}",
+        "APPLE_MAIL_CONNECTOR_ICLOUD_ADDRESS": "${user_config.icloud_address}",
+        "APPLE_MAIL_CONNECTOR_ICLOUD_PASSWORD": "${user_config.icloud_password}"
+      }
     }
   },
   "user_config": {
@@ -25,6 +29,21 @@
       "title": "Allow changes",
       "description": "Off: Claude can only look at your mail. On: Claude can also move, flag and mark messages.",
       "default": false,
+      "required": false
+    },
+    "icloud_address": {
+      "type": "string",
+      "title": "iCloud address (only for very large inboxes)",
+      "description": "Reads this mailbox straight from Apple, which is faster. Ends in @mac.com, @me.com or @icloud.com. While it is filled in, Claude can only look, even if Allow changes is on.",
+      "default": "",
+      "required": false
+    },
+    "icloud_password": {
+      "type": "string",
+      "title": "iCloud app-specific password",
+      "description": "Create one at account.apple.com, under Sign-In & Security. Never enter the normal Apple password.",
+      "sensitive": true,
+      "default": "",
       "required": false
     }
   },

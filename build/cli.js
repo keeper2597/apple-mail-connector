@@ -55755,15 +55755,15 @@ var require_authenticate = __commonJS({
   "node_modules/.pnpm/imapflow@1.7.8/node_modules/imapflow/lib/commands/authenticate.js"(exports, module) {
     "use strict";
     var { getStatusCode, getErrorText } = require_tools2();
-    async function handleAuthError(err, errorResponse) {
+    async function handleAuthError(err, errorResponse2) {
       let errorCode = getStatusCode(err.response);
       if (errorCode) {
         err.serverResponseCode = errorCode;
       }
       err.authenticationFailed = true;
       err.response = await getErrorText(err.response);
-      if (errorResponse) {
-        err.oauthError = errorResponse;
+      if (errorResponse2) {
+        err.oauthError = errorResponse2;
       }
       return err;
     }
@@ -55787,7 +55787,7 @@ var require_authenticate = __commonJS({
         command = "XOAUTH2";
         breaker = "";
       }
-      let errorResponse = false;
+      let errorResponse2 = false;
       try {
         let response = await connection.exec(
           "AUTHENTICATE",
@@ -55801,7 +55801,7 @@ var require_authenticate = __commonJS({
             onPlusTag: async (resp) => {
               if (resp.attributes && resp.attributes[0] && resp.attributes[0].type === "TEXT") {
                 try {
-                  errorResponse = JSON.parse(Buffer.from(resp.attributes[0].value, "base64").toString());
+                  errorResponse2 = JSON.parse(Buffer.from(resp.attributes[0].value, "base64").toString());
                 } catch (err) {
                   connection.log.debug({
                     msg: "Failed to parse OAuth error response",
@@ -55820,11 +55820,11 @@ var require_authenticate = __commonJS({
         connection.authCapabilities.set(`AUTH=${command}`, true);
         return username;
       } catch (err) {
-        throw await handleAuthError(err, errorResponse);
+        throw await handleAuthError(err, errorResponse2);
       }
     }
     async function authLogin(connection, username, password) {
-      let errorResponse = false;
+      let errorResponse2 = false;
       try {
         let response = await connection.exec("AUTHENTICATE", [{ type: "ATOM", value: "LOGIN" }], {
           onPlusTag: async (resp) => {
@@ -55847,11 +55847,11 @@ var require_authenticate = __commonJS({
         connection.authCapabilities.set(`AUTH=LOGIN`, true);
         return username;
       } catch (err) {
-        throw await handleAuthError(err, errorResponse);
+        throw await handleAuthError(err, errorResponse2);
       }
     }
     async function authPlain(connection, username, password, authzid) {
-      let errorResponse = false;
+      let errorResponse2 = false;
       try {
         let response = await connection.exec("AUTHENTICATE", [{ type: "ATOM", value: "PLAIN" }], {
           onPlusTag: async () => {
@@ -55871,7 +55871,7 @@ var require_authenticate = __commonJS({
         connection.authCapabilities.set(`AUTH=PLAIN`, true);
         return authzid || username;
       } catch (err) {
-        throw await handleAuthError(err, errorResponse);
+        throw await handleAuthError(err, errorResponse2);
       }
     }
     module.exports = async (connection, username, { accessToken, password, loginMethod, authzid }) => {
@@ -56044,7 +56044,7 @@ var require_imap_flow = __commonJS({
       }
       return Math.floor(delay);
     };
-    var ImapFlow2 = class extends EventEmitter7 {
+    var ImapFlow3 = class extends EventEmitter7 {
       /**
        * Current module version as a static class property
        * @property {String} version Module version
@@ -57093,7 +57093,7 @@ var require_imap_flow = __commonJS({
           );
           this.clearSocketHandlers();
           let settled = false;
-          const settle = (err, result) => {
+          const settle2 = (err, result) => {
             if (settled) {
               return;
             }
@@ -57102,9 +57102,9 @@ var require_imap_flow = __commonJS({
             this.upgradeTimeout = null;
             this.upgrading = false;
             this._upgradeReject = null;
-            socketPlain.removeListener("error", settle);
+            socketPlain.removeListener("error", settle2);
             if (this.socket && this.socket !== socketPlain) {
-              this.socket.removeListener("error", settle);
+              this.socket.removeListener("error", settle2);
             }
             if (err) {
               clearTimeout(this.connectTimeout);
@@ -57114,18 +57114,18 @@ var require_imap_flow = __commonJS({
             }
             resolve4(result);
           };
-          this._upgradeReject = settle;
-          socketPlain.once("error", settle);
+          this._upgradeReject = settle2;
+          socketPlain.once("error", settle2);
           this.upgradeTimeout = setTimeout(() => {
             let err = new Error("Failed to upgrade connection in required time");
             err.code = "UPGRADE_TIMEOUT";
-            settle(err);
+            settle2(err);
           }, UPGRADE_TIMEOUT);
           this.upgrading = true;
           this.socket = tls3.connect(opts, () => {
             try {
               if (this.isClosed) {
-                return settle(this.createNoConnectionError(false, { rejectedFrom: "tlsUpgrade" }));
+                return settle2(this.createNoConnectionError(false, { rejectedFrom: "tlsUpgrade" }));
               }
               this.secureConnection = true;
               this.streamer.secureConnection = true;
@@ -57149,12 +57149,12 @@ var require_imap_flow = __commonJS({
               }
               this.setSocketHandlers();
               this.configureSocket(this.socket);
-              settle(null, true);
+              settle2(null, true);
             } catch (ex) {
               this.emitError(ex);
             }
           });
-          this.socket.once("error", settle);
+          this.socket.once("error", settle2);
           this.writeSocket = this.socket;
         });
         if (upgraded) {
@@ -59425,7 +59425,118 @@ var require_imap_flow = __commonJS({
         };
       }
     };
-    module.exports.ImapFlow = ImapFlow2;
+    module.exports.ImapFlow = ImapFlow3;
+  }
+});
+
+// src/utils/serialize.ts
+function createSerialGate(settleMs = 50) {
+  let tail = Promise.resolve();
+  return (task) => {
+    const result = tail.then(task);
+    tail = result.then(
+      () => settle(settleMs),
+      () => settle(settleMs)
+    );
+    return result;
+  };
+}
+function settle(ms) {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve4) => setTimeout(resolve4, ms));
+}
+var init_serialize = __esm({
+  "src/utils/serialize.ts"() {
+    "use strict";
+  }
+});
+
+// src/utils/messageLocation.ts
+function locationSuffix(mailbox, account) {
+  if (typeof mailbox !== "string" || mailbox === "") return "";
+  const owner = typeof account === "string" && account !== "" ? ` (${account})` : "";
+  return ` | in "${mailbox}"${owner}`;
+}
+var init_messageLocation = __esm({
+  "src/utils/messageLocation.ts"() {
+    "use strict";
+  }
+});
+
+// src/tools/respond.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var serializeAppleScript, callTiming;
+var init_respond = __esm({
+  "src/tools/respond.ts"() {
+    "use strict";
+    init_serialize();
+    init_messageLocation();
+    serializeAppleScript = createSerialGate();
+    callTiming = new AsyncLocalStorage();
+  }
+});
+
+// src/fork/icloud.ts
+function mailboxName(address) {
+  return /^([^\s@"\\]+)@(?:mac|me|icloud)\.com$/i.exec(address.trim())?.[1].toLowerCase();
+}
+function takeICloudSettings(env) {
+  const address = filled(env[ADDRESS_ENV]);
+  const password = filled(env[PASSWORD_ENV]).replace(/\s+/g, "");
+  delete env[ADDRESS_ENV];
+  delete env[PASSWORD_ENV];
+  if (!address && !password) return void 0;
+  if (!mailboxName(address)) {
+    return {
+      problem: "The iCloud address setting must be an @mac.com, @me.com or @icloud.com address."
+    };
+  }
+  if (!/^[a-z]{4}(-?[a-z]{4}){3}$/i.test(password)) {
+    return {
+      problem: `The iCloud password setting is ${password ? "not an app-specific password" : "empty"}. ${APP_PASSWORD_HELP}`
+    };
+  }
+  return { address, password };
+}
+function heldPassword(host) {
+  return icloud && "password" in icloud && host === ICLOUD_HOST ? icloud.password : void 0;
+}
+function readOnlyClient(client) {
+  const c = client;
+  const lock = c.getMailboxLock;
+  c.getMailboxLock = (path3, options) => lock.call(client, path3, { ...options, readOnly: true });
+  for (const name2 of WRITES) {
+    c[name2] = () => Promise.reject(new Error(`This build only reads over IMAP (${name2}).`));
+  }
+  return client;
+}
+var import_imapflow, ADDRESS_ENV, PASSWORD_ENV, ICLOUD_HOST, filled, APP_PASSWORD_HELP, icloud, WRITES;
+var init_icloud = __esm({
+  "src/fork/icloud.ts"() {
+    "use strict";
+    import_imapflow = __toESM(require_imap_flow(), 1);
+    init_respond();
+    ADDRESS_ENV = "APPLE_MAIL_CONNECTOR_ICLOUD_ADDRESS";
+    PASSWORD_ENV = "APPLE_MAIL_CONNECTOR_ICLOUD_PASSWORD";
+    ICLOUD_HOST = "imap.mail.me.com";
+    filled = (value) => value === void 0 || value.trim().startsWith("${user_config.") ? "" : value.trim();
+    APP_PASSWORD_HELP = "Create an app-specific password at account.apple.com, under Sign-In & Security, and paste it into the extension's settings. Never use the normal Apple password.";
+    icloud = takeICloudSettings(process.env);
+    WRITES = [
+      "append",
+      "mailboxCreate",
+      "mailboxDelete",
+      "mailboxRename",
+      "mailboxSubscribe",
+      "mailboxUnsubscribe",
+      "messageCopy",
+      "messageDelete",
+      "messageFlagsAdd",
+      "messageFlagsRemove",
+      "messageFlagsSet",
+      "messageMove",
+      "setFlagColor"
+    ];
   }
 });
 
@@ -59449,18 +59560,6 @@ function nfc(name2) {
 }
 var init_mailboxName = __esm({
   "src/utils/mailboxName.ts"() {
-    "use strict";
-  }
-});
-
-// src/utils/messageLocation.ts
-function locationSuffix(mailbox, account) {
-  if (typeof mailbox !== "string" || mailbox === "") return "";
-  const owner = typeof account === "string" && account !== "" ? ` (${account})` : "";
-  return ` | in "${mailbox}"${owner}`;
-}
-var init_messageLocation = __esm({
-  "src/utils/messageLocation.ts"() {
     "use strict";
   }
 });
@@ -60624,7 +60723,7 @@ function specToConfig(spec, allowPlaintext = false) {
   if (!Number.isInteger(spec.port) || spec.port <= 0) {
     throw new Error(`Invalid IMAP port for account "${spec.accountLabel}": "${spec.port}".`);
   }
-  let pass = spec.password;
+  let pass = spec.password ?? heldPassword(spec.host);
   if (!pass && spec.keychainService) {
     pass = readKeychainPassword(spec.keychainService, spec.keychainAccount || spec.user) ?? void 0;
   }
@@ -62897,15 +62996,16 @@ async function imapThread(id, deps = {}, limit = 50) {
     true
   );
 }
-var import_imapflow, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
+var import_imapflow2, IMAP_ENV, ImapCallStopped, defaultConnect, SPECIAL_USE_ALIASES, NOT_DELETED, LARGE_MAILBOX_MESSAGES, FIRST_SEARCH_WINDOW, MAX_WINDOW, MAX_UNSCOPED_SEARCH_DEPTH, COLOR_FETCH_CHUNK, ROW_QUERY, ROW_QUERY_NO_STRUCTURE, ROW_QUERY_HEADERS_ONLY, DELETED_MARGIN, poolConnect, pools, connecting, SENT_COPY_GMAIL_POLL_MS, SENT_COPY_GMAIL_POLL_INTERVAL_MS, GMAIL_HOST, MAX_COMPOSE_SOURCE_BYTES, MAX_RFC822_INLINE_BYTES, MAX_RFC822_FILE_BYTES, HEADER_WINDOW_BYTES, MAIL_FLAG_BITS, FLAG_COLOR_NAMES, imapMarkRead, imapMarkUnread, FALLBACK_TRASH_PATH, BASE64_TAIL_WINDOW, QP_EXACT_MAX_BYTES, AttachmentSizeLimitError, imapBatchMarkRead, imapBatchMarkUnread, imapBatchFlag, imapBatchUnflag, imapBatchDelete;
 var init_imapClient = __esm({
   "src/services/imapClient.ts"() {
     "use strict";
     init_callStop();
-    import_imapflow = __toESM(require_imap_flow(), 1);
+    import_imapflow2 = __toESM(require_imap_flow(), 1);
     init_addressparser();
     init_smtpMailer();
     init_docsUrls();
+    init_icloud();
     init_attachmentName();
     init_mailboxName();
     init_messageLocation();
@@ -62943,7 +63043,7 @@ var init_imapClient = __esm({
         }
       };
       const noop = () => void 0;
-      const client = new import_imapflow.ImapFlow({
+      const client = new import_imapflow2.ImapFlow({
         ...buildImapConnectionOptions(cfg),
         logger: { trace: noop, debug: noop, info: noop, warn: keepErr, error: keepErr, fatal: keepErr }
       });
@@ -62972,7 +63072,7 @@ var init_imapClient = __esm({
       } finally {
         signal?.removeEventListener("abort", onAbort);
       }
-      return client;
+      return readOnlyClient(client);
     };
     SPECIAL_USE_ALIASES = {
       "all mail": "\\all",

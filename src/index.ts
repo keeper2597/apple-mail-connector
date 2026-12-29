@@ -169,6 +169,7 @@ import { isOrphaned } from "@/utils/orphan.js";
 import { withJsonSchema2020_12 } from "@/utils/jsonSchemaDialect.js";
 import { REVIEW_FOLDER, openReview } from "@/fork/review.js";
 import { checkMoveReport, guardChange, pinAuditSettings } from "@/fork/changeGuard.js";
+import { icloud, withICloud } from "@/fork/icloud.js";
 import { assertConfigReadable, assertNoRefusedSettings } from "@/fork/policy.js";
 import { SERVER_INSTRUCTIONS, markUntrusted } from "@/fork/untrusted.js";
 import { isToolAllowed, resolveToolMode, withSafetyAnnotations } from "@/utils/toolMode.js";
@@ -579,7 +580,7 @@ function registerTool<
       ...config,
       annotations: withSafetyAnnotations(name, annotationsFor(name, config.annotations)),
     },
-    markUntrusted(name, guardChange(name, cb as never)) as typeof cb // Fork: G5, G6
+    markUntrusted(name, needsICloud(guardChange(name, cb as never))) as typeof cb // Fork: G5, G6, G10
   );
   // A disabled tool is neither listed nor callable (see toolMode.ts).
   if (!isToolAllowed(name, toolMode)) tool.disable();
@@ -591,7 +592,8 @@ const toolMode = (() => {
   const config = readConfigText();
   assertConfigReadable(config);
   assertNoRefusedSettings(process.env, config);
-  return resolveToolMode(process.env, config.text, config.unreadable);
+  const mode = resolveToolMode(process.env, config.text, config.unreadable);
+  return icloud ? "read_only" : mode; // Fork: G10
 })();
 
 /** The config file's text; a missing file is no config, any other failure is reported. */
@@ -609,6 +611,9 @@ function readConfigText(): { text?: string; unreadable?: string } {
  * Handles all AppleScript execution and mail operations.
  */
 const mailManager = new AppleMailManager();
+
+/** Fork (G10): no tool runs until the iCloud mailbox, if one is set, is signed in. */
+const needsICloud = withICloud(() => mailManager.listAccountsChecked({ timeoutMs: 30_000 }));
 
 // MCP resources (accounts/templates/mailboxes) and prompts (triage/reply/
 // summary) — additive context + workflows alongside the tools (D2).

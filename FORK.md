@@ -10,7 +10,8 @@ using test folders only, found that every move took exactly the messages request
 "delete" moved 55 messages without asking, so 0.1.1 added the pop-up (G8). On real Mail, Cancel
 and an unanswered pop-up both stopped a move, and Move allowed one. The review page (G9, version
 0.2.0) deleted 9 messages and put 1 back, exactly as chosen. Not tried on real Mail: Cancel on the
-review page, and asking for a move with "Allow changes" off.
+review page, and asking for a move with "Allow changes" off. Reading iCloud over IMAP (G10, version
+0.3.0) has only been tested in simulation, never against Apple's server.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
@@ -34,9 +35,10 @@ The README and `docs/` are upstream's and describe features this fork refuses to
 | G4  | Moves need the source mailbox, source account and destination account, and stay within one account. The destination must be in the account's mailbox list and can't be a trash, junk, drafts, sent or outbox mailbox. Batch flag and mark tools also need the source mailbox and account |
 | G5  | Every move is logged, and refused if the log can't be written. If more messages leave a mailbox than requested, all changes stop until a person clears it; reading still works                                                                                                           |
 | G6  | Text from emails is wrapped in a random boundary and marked as untrusted. The server's instructions ask for a summary and a yes before any move                                                                                                                                          |
-| G7  | Any IMAP, SMTP or local index setting stops the server; `imap:` ids refused; config file keys allow-listed; package marked private                                                                                                                                                       |
+| G7  | Any IMAP, SMTP or local index setting stops the server; `imap:` ids refused unless G10 is on; config file keys allow-listed; package marked private                                                                                                                                      |
 | G8  | Every batch move needs a click on Move in a Mac pop-up. Cancel, no answer in 45 seconds, or any error means nothing moves. It comes from the server, so the model and the app's approval settings can't skip it                                                                          |
 | G9  | `review-to-delete` opens a page that lists "To Delete". A person marks what to keep and deletes the rest. No tool deletes. A Mac pop-up confirms, kept messages go back to the inbox first, and if any can't, nothing is deleted                                                         |
+| G10 | Optional, for inboxes too big for Mail's scripting: one iCloud mailbox read over IMAP. Only at Apple's server, only with an app-specific password. While it is on, the mode is forced to `read_only`, mailboxes are opened read-only and the client's write commands throw               |
 
 ## The log, and clearing a stop
 
@@ -52,10 +54,21 @@ It refuses to run with uncommitted changes. The same commit gives the same hash,
 be rebuilt and compared. To check a download: `shasum -a 256 <file>`.
 
 - The version is in `scripts/fork/extension/manifest.json`. Raise it for each release.
-- It has one setting, "Allow changes", off by default. Off runs `read_only`; on runs `cleanup`. If the setting is missing or garbled, it runs `read_only`. The package ignores `APPLE_MAIL_MCP_MODE`.
+- "Allow changes" is off by default. Off runs `read_only`; on runs `cleanup`. If the setting is missing or garbled, it runs `read_only`. The package ignores `APPLE_MAIL_MCP_MODE`.
 - It runs on the Node built into Claude, so nothing else needs installing.
 - It has no auto-update. Publishing and installing are done by hand.
 - When macOS asks, allow Claude to control Mail. Don't grant Full Disk Access; it isn't needed.
+
+## Reading iCloud over IMAP
+
+- Off unless both the iCloud address and the app-specific password are filled in. One without the other is an error, not "off".
+- Claude's app encrypts the password with a key kept in the Mac's Keychain. The server removes it from its environment at startup, so programs it starts don't inherit it.
+- The password itself isn't limited to reading. Anyone who had it could change, delete or send mail. It can be revoked at account.apple.com.
+- The address must belong to exactly one account in Mail. `mac.com`, `me.com` and `icloud.com` count as the same mailbox.
+- Sign-in tries the part before the @, then the whole address. A refused password isn't tried again until a restart.
+- If it can't sign in, every tool says why. Nothing falls back to Mail's scripting.
+- Upstream's own `APPLE_MAIL_MCP_IMAP_*` settings are still refused (G7).
+- Moving over IMAP needs its own checks first. If a server has neither MOVE nor UIDPLUS, the IMAP library's fallback expunges every message already marked deleted.
 
 ## The review page
 
