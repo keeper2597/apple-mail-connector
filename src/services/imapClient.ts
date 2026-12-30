@@ -40,6 +40,7 @@ import { ImapFlow } from "imapflow";
 import addressparser from "nodemailer/lib/addressparser/index.js";
 import { readKeychainPassword } from "@/services/smtpMailer.js";
 import { SETUP_HINT } from "@/utils/docsUrls.js";
+import { heldPassword, readOnlyClient } from "@/fork/icloud.js";
 import { sameAttachmentName } from "@/utils/attachmentName.js";
 import { mailboxNameKey, nfc } from "@/utils/mailboxName.js";
 import { locationSuffix } from "@/utils/messageLocation.js";
@@ -534,7 +535,7 @@ function specToConfig(spec: ImapAccountSpec, allowPlaintext = false): ImapConfig
   if (!Number.isInteger(spec.port) || spec.port <= 0) {
     throw new Error(`Invalid IMAP port for account "${spec.accountLabel}": "${spec.port}".`);
   }
-  let pass = spec.password;
+  let pass = spec.password ?? heldPassword(spec.host); // Fork: G10
   if (!pass && spec.keychainService) {
     pass =
       readKeychainPassword(spec.keychainService, spec.keychainAccount || spec.user) ?? undefined;
@@ -713,7 +714,7 @@ const defaultConnect: ImapConnect = async (cfg, signal) => {
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }
-  return client as unknown as ImapClientLike;
+  return readOnlyClient(client) as unknown as ImapClientLike; // Fork: G10
 };
 
 /**

@@ -52,15 +52,25 @@ describe("package contents", () => {
     expect(tools_generated).toBe(false);
   });
 
-  it("has one setting, off by default, and runs on macOS only", () => {
+  it("has three settings, all off by default, and runs on macOS only", () => {
     const manifest = JSON.parse(read("manifest.json"));
-    expect(Object.keys(manifest.user_config)).toEqual(["allow_changes"]);
+    expect(Object.keys(manifest.user_config)).toEqual([
+      "allow_changes",
+      "icloud_address",
+      "icloud_password",
+    ]);
+    expect(manifest.user_config.icloud_address).toMatchObject({ type: "string", default: "" });
+    expect(manifest.user_config.icloud_password).toMatchObject({ sensitive: true, default: "" });
     expect(manifest.user_config.allow_changes).toMatchObject({ type: "boolean", default: false });
     expect(manifest.compatibility.platforms).toEqual(["darwin"]);
     expect(manifest.server.mcp_config).toEqual({
       command: "node",
       args: ["${__dirname}/start.mjs"],
-      env: { APPLE_MAIL_CONNECTOR_ALLOW_CHANGES: "${user_config.allow_changes}" },
+      env: {
+        APPLE_MAIL_CONNECTOR_ALLOW_CHANGES: "${user_config.allow_changes}",
+        APPLE_MAIL_CONNECTOR_ICLOUD_ADDRESS: "${user_config.icloud_address}",
+        APPLE_MAIL_CONNECTOR_ICLOUD_PASSWORD: "${user_config.icloud_password}",
+      },
     });
   });
 });

@@ -6,17 +6,24 @@
  * apart.
  */
 import { z } from "zod";
+import { icloud } from "@/fork/icloud.js";
 import { MAX_BATCH_IDS } from "@/fork/policy.js";
 import {
   isInlineAttachmentBase64WithinLimit,
   MAX_INLINE_ATTACHMENT_BASE64_INPUT_CHARS,
 } from "@/utils/attachmentLimits.js";
 
-/** Fork: only Mail.app's numeric ids. Upstream also takes `imap:` ids, which name
- *  a message over the IMAP backend this build refuses to run. */
+/** Fork: only Mail.app's numeric ids. Upstream also takes `imap:` ids, which name a
+ *  message over IMAP; this build takes them only while reading iCloud (G10), when no
+ *  tool that changes anything is offered. */
 export const MESSAGE_ID_SCHEMA = z
   .string()
-  .regex(/^\d+$/, "Message ID must be numeric (imap: ids are not supported)");
+  .regex(
+    icloud ? /^(\d+|imap:[A-Za-z0-9_-]+)$/ : /^\d+$/,
+    icloud
+      ? "Message ID must be numeric or an IMAP id (imap:…)"
+      : "Message ID must be numeric (imap: ids are not supported)"
+  );
 
 /** Batch operations accept the same ids and are capped, so one bad call can only
  *  reach a few messages. */
