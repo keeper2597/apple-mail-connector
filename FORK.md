@@ -11,7 +11,9 @@ using test folders only, found that every move took exactly the messages request
 and an unanswered pop-up both stopped a move, and Move allowed one. The review page (G9, version
 0.2.0) deleted 9 messages and put 1 back, exactly as chosen. Not tried on real Mail: Cancel on the
 review page, and asking for a move with "Allow changes" off. Reading iCloud over IMAP (G10, version
-0.3.0) has only been tested in simulation, never against Apple's server.
+0.3.0) was tried by hand on one real iCloud account: counts, listing, search and reading were right,
+the message read stayed unread, and a move was refused. Its speed on a very large inbox is not
+measured yet.
 
 The README and `docs/` are upstream's and describe features this fork refuses to run.
 
